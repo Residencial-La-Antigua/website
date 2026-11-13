@@ -1,5 +1,12 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
+
+from .images import resize_foto_anuncio
+from .validators import (
+    validate_foto_anuncio_format,
+    validate_foto_anuncio_size,
+)
 
 
 class Anuncio(models.Model):
@@ -58,15 +65,25 @@ class Anuncio(models.Model):
     def __str__(self):
         return self.titulo
 
+    @property
+    def foto_portada(self):
+        return self.fotos.first()
+
 
 class FotoAnuncio(models.Model):
+    MAX_FOTOS_POR_ANUNCIO = 3
+
     anuncio = models.ForeignKey(
         Anuncio,
         verbose_name="anuncio",
         on_delete=models.CASCADE,
         related_name="fotos",
     )
-    imagen = models.ImageField("imagen", upload_to="mercadito/fotos/%Y/%m/")
+    imagen = models.ImageField(
+        "imagen",
+        upload_to="mercadito/fotos/%Y/%m/",
+        validators=[validate_foto_anuncio_size, validate_foto_anuncio_format],
+    )
     orden = models.PositiveSmallIntegerField("orden", default=0)
 
     class Meta:
@@ -76,6 +93,21 @@ class FotoAnuncio(models.Model):
 
     def __str__(self):
         return f"Foto {self.orden} de {self.anuncio}"
+
+    def clean(self):
+        super().clean()
+        existentes = self.anuncio.fotos.exclude(pk=self.pk).count()
+        if existentes >= self.MAX_FOTOS_POR_ANUNCIO:
+            raise ValidationError(
+                f"Un anuncio no puede tener más de "
+                f"{self.MAX_FOTOS_POR_ANUNCIO} fotos.",
+                code="foto_anuncio_limite_alcanzado",
+            )
+
+    def save(self, *args, **kwargs):
+        if self._state.adding:
+            self.imagen = resize_foto_anuncio(self.imagen)
+        super().save(*args, **kwargs)
 
 
 class ReporteAnuncio(models.Model):

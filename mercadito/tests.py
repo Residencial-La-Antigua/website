@@ -1,14 +1,22 @@
+import io
 import tempfile
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image as PILImage
 
+from .images import resize_foto_anuncio
 from .models import Anuncio, FotoAnuncio, ReporteAnuncio
+from .validators import (
+    validate_foto_anuncio_format,
+    validate_foto_anuncio_size,
+)
 
 User = get_user_model()
 
@@ -57,6 +65,35 @@ def one_pixel_png():
     return SimpleUploadedFile(
         "foto.png", _ONE_PIXEL_PNG_BYTES, content_type="image/png"
     )
+
+
+def make_png(width, height):
+    buffer = io.BytesIO()
+    PILImage.new("RGB", (width, height), color="red").save(buffer, format="PNG")
+    return SimpleUploadedFile(
+        "foto.png", buffer.getvalue(), content_type="image/png"
+    )
+
+
+class TempMediaRootTestCase(TestCase):
+    """Base for tests that save a FotoAnuncio and so write a real file via
+    FileSystemStorage; MEDIA_ROOT is overridden to a throwaway temp dir so
+    the test doesn't leave files behind in media/."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._media_root = tempfile.TemporaryDirectory()
+        cls._media_root_override = override_settings(
+            MEDIA_ROOT=cls._media_root.name
+        )
+        cls._media_root_override.enable()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._media_root_override.disable()
+        cls._media_root.cleanup()
+        super().tearDownClass()
 
 
 class AlphaPlaceholderViewTests(TestCase):
@@ -114,24 +151,7 @@ class AnuncioModelTests(TestCase):
         self.assertFalse(Anuncio.objects.filter(pk=anuncio.pk).exists())
 
 
-class FotoAnuncioModelTests(TestCase):
-    # Writes a real file via FileSystemStorage; MEDIA_ROOT is overridden to a
-    # throwaway temp dir so the test doesn't leave files behind in media/.
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls._media_root = tempfile.TemporaryDirectory()
-        cls._media_root_override = override_settings(
-            MEDIA_ROOT=cls._media_root.name
-        )
-        cls._media_root_override.enable()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls._media_root_override.disable()
-        cls._media_root.cleanup()
-        super().tearDownClass()
-
+class FotoAnuncioModelTests(TempMediaRootTestCase):
     def test_deleting_anuncio_deletes_fotos(self):
         anuncio = create_anuncio(create_user("vecino"))
         foto = FotoAnuncio.objects.create(
@@ -141,6 +161,135 @@ class FotoAnuncioModelTests(TestCase):
         anuncio.delete()
 
         self.assertFalse(FotoAnuncio.objects.filter(pk=foto.pk).exists())
+
+    def test_cannot_add_a_fourth_foto(self):
+        anuncio = create_anuncio(create_user("vecino"))
+        for _ in range(FotoAnuncio.MAX_FOTOS_POR_ANUNCIO):
+            FotoAnuncio.objects.create(anuncio=anuncio, imagen=one_pixel_png())
+
+        cuarta = FotoAnuncio(anuncio=anuncio, imagen=one_pixel_png())
+        with self.assertRaises(ValidationError):
+            cuarta.full_clean()
+
+    def test_foto_portada_is_the_first_by_orden(self):
+        anuncio = create_anuncio(create_user("vecino"))
+        FotoAnuncio.objects.create(
+            anuncio=anuncio, imagen=one_pixel_png(), orden=1
+        )
+        primera = FotoAnuncio.objects.create(
+            anuncio=anuncio, imagen=one_pixel_png(), orden=0
+        )
+
+        self.assertEqual(anuncio.foto_portada, primera)
+
+    def test_resizes_on_save(self):
+        anuncio = create_anuncio(create_user("vecino"))
+        foto = FotoAnuncio.objects.create(
+            anuncio=anuncio, imagen=make_png(2000, 1000)
+        )
+
+        with PILImage.open(foto.imagen) as img:
+            self.assertEqual(img.size, (1200, 600))
+
+    def test_does_not_upscale_small_images_on_save(self):
+        anuncio = create_anuncio(create_user("vecino"))
+        foto = FotoAnuncio.objects.create(
+            anuncio=anuncio, imagen=make_png(100, 50)
+        )
+
+        with PILImage.open(foto.imagen) as img:
+            self.assertEqual(img.size, (100, 50))
+
+
+class FotoAnuncioValidatorTests(TestCase):
+    def test_rejects_non_image_content_regardless_of_extension(self):
+        fake = SimpleUploadedFile(
+            "foto.jpg", b"esto no es una imagen", content_type="image/jpeg"
+        )
+        with self.assertRaises(ValidationError):
+            validate_foto_anuncio_format(fake)
+
+    def test_accepts_a_real_image(self):
+        validate_foto_anuncio_format(one_pixel_png())
+
+    def test_rejects_files_over_5mb(self):
+        demasiado_grande = SimpleUploadedFile(
+            "foto.png",
+            b"0" * (5 * 1024 * 1024 + 1),
+            content_type="image/png",
+        )
+        with self.assertRaises(ValidationError):
+            validate_foto_anuncio_size(demasiado_grande)
+
+    def test_accepts_files_at_exactly_5mb(self):
+        justo_en_el_limite = SimpleUploadedFile(
+            "foto.png", b"0" * (5 * 1024 * 1024), content_type="image/png"
+        )
+        validate_foto_anuncio_size(justo_en_el_limite)
+
+
+class ResizeFotoAnuncioTests(TestCase):
+    def test_shrinks_image_with_longer_side_over_1200px(self):
+        resized = resize_foto_anuncio(make_png(2000, 1000))
+        with PILImage.open(resized) as img:
+            self.assertEqual(img.size, (1200, 600))
+
+    def test_does_not_upscale_small_images(self):
+        resized = resize_foto_anuncio(make_png(100, 50))
+        with PILImage.open(resized) as img:
+            self.assertEqual(img.size, (100, 50))
+
+
+class FotoAnuncioImageViewTests(TempMediaRootTestCase):
+    def setUp(self):
+        self.proveedor = create_user("vecino")
+        self.anuncio = create_anuncio(self.proveedor)
+        self.foto = FotoAnuncio.objects.create(
+            anuncio=self.anuncio, imagen=one_pixel_png()
+        )
+        self.url = reverse(
+            "foto-anuncio-imagen", args=[self.anuncio.pk, self.foto.pk]
+        )
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=False)
+    def test_disabled_returns_404_even_when_logged_in(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 404)
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_requires_login(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={self.url}",
+            fetch_redirect_response=False,
+        )
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_serves_the_image_to_any_logged_in_resident(self):
+        otro_vecino = create_user("otro_vecino")
+        self.client.force_login(otro_vecino)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/png")
+        contenido = b"".join(response.streaming_content)
+        with PILImage.open(io.BytesIO(contenido)) as img:
+            self.assertEqual(img.size, (1, 1))
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_404_when_foto_does_not_belong_to_the_given_anuncio(self):
+        self.client.force_login(self.proveedor)
+        otro_anuncio = create_anuncio(self.proveedor, titulo="Otro anuncio")
+        url = reverse(
+            "foto-anuncio-imagen", args=[otro_anuncio.pk, self.foto.pk]
+        )
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 404)
 
 
 class ReporteAnuncioModelTests(TestCase):
