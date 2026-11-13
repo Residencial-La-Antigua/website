@@ -1,0 +1,107 @@
+from django.conf import settings
+from django.db import models
+
+
+class Anuncio(models.Model):
+    """A neighbor's listing in the Mercadito de Vecinos classifieds board.
+
+    fecha_evento/hora_evento/lugar_evento only apply to the Evento category;
+    fecha_verificacion/fecha_vencimiento drive the periodic re-verification
+    and auto-expiry business logic built in later tickets (MV5)."""
+
+    class Categoria(models.TextChoices):
+        ARTICULO = "articulo", "Artículo"
+        SERVICIO = "servicio", "Servicio"
+        EVENTO = "evento", "Evento"
+
+    class Estado(models.TextChoices):
+        PUBLICADO = "publicado", "Publicado"
+        VENCIDO = "vencido", "Vencido"
+        ARCHIVADO = "archivado", "Archivado"
+        OCULTO_REPORTES = "oculto_reportes", "Oculto por reportes"
+
+    proveedor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="proveedor",
+        on_delete=models.CASCADE,
+        related_name="anuncios",
+    )
+    categoria = models.CharField(
+        "categoría", max_length=20, choices=Categoria.choices
+    )
+    titulo = models.CharField("título", max_length=60)
+    descripcion = models.CharField("descripción", max_length=200)
+    precio = models.CharField("precio", max_length=12, blank=True)
+    estado = models.CharField(
+        "estado",
+        max_length=20,
+        choices=Estado.choices,
+        default=Estado.PUBLICADO,
+    )
+    incluir_direccion = models.BooleanField("incluir dirección", default=False)
+    calle = models.CharField("calle", max_length=20, blank=True)
+    numero_casa = models.CharField("número de casa", max_length=20, blank=True)
+    fecha_evento = models.DateField("fecha del evento", null=True, blank=True)
+    hora_evento = models.TimeField("hora del evento", null=True, blank=True)
+    lugar_evento = models.CharField(
+        "lugar del evento", max_length=200, blank=True
+    )
+    fecha_verificacion = models.DateField("fecha de verificación")
+    fecha_vencimiento = models.DateField(
+        "fecha de vencimiento", null=True, blank=True
+    )
+
+    class Meta:
+        verbose_name = "anuncio"
+        verbose_name_plural = "anuncios"
+
+    def __str__(self):
+        return self.titulo
+
+
+class FotoAnuncio(models.Model):
+    anuncio = models.ForeignKey(
+        Anuncio,
+        verbose_name="anuncio",
+        on_delete=models.CASCADE,
+        related_name="fotos",
+    )
+    imagen = models.ImageField("imagen", upload_to="mercadito/fotos/%Y/%m/")
+    orden = models.PositiveSmallIntegerField("orden", default=0)
+
+    class Meta:
+        verbose_name = "foto de anuncio"
+        verbose_name_plural = "fotos de anuncio"
+        ordering = ("anuncio", "orden")
+
+    def __str__(self):
+        return f"Foto {self.orden} de {self.anuncio}"
+
+
+class ReporteAnuncio(models.Model):
+    anuncio = models.ForeignKey(
+        Anuncio,
+        verbose_name="anuncio",
+        on_delete=models.CASCADE,
+        related_name="reportes",
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="usuario",
+        on_delete=models.CASCADE,
+        related_name="reportes_mercadito",
+    )
+    fecha = models.DateTimeField("fecha", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "reporte de anuncio"
+        verbose_name_plural = "reportes de anuncio"
+        constraints = (
+            models.UniqueConstraint(
+                fields=("anuncio", "usuario"),
+                name="unique_reporte_por_anuncio_y_usuario",
+            ),
+        )
+
+    def __str__(self):
+        return f"{self.usuario} reportó {self.anuncio}"

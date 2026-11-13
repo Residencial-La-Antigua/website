@@ -189,6 +189,13 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 # Not used in dev: Django serves straight from STATICFILES_DIRS when DEBUG=True.
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# Uploaded anuncio photos (mercadito/models.py: FotoAnuncio.imagen). Serving
+# this in production (nginx location block, Docker volume) is out of scope
+# here and belongs to the ticket that actually introduces photo upload/display
+# (MV3-b).
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
