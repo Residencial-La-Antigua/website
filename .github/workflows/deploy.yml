@@ -34,12 +34,16 @@ jobs:
           ALLOWED_HOSTS: ${{ secrets.ALLOWED_HOSTS }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           ANALYTICS_SALT: ${{ secrets.ANALYTICS_SALT }}
+          MERCADITO_ALPHA_ENABLED: ${{ vars.MERCADITO_ALPHA_ENABLED }}
+          MERCADITO_ALPHA_URL_TOKEN: ${{ secrets.MERCADITO_ALPHA_URL_TOKEN }}
         run: |
           {
             echo "SECRET_KEY=$SECRET_KEY"
             echo "ALLOWED_HOSTS=$ALLOWED_HOSTS"
             echo "DATABASE_URL=$DATABASE_URL"
             echo "ANALYTICS_SALT=$ANALYTICS_SALT"
+            echo "MERCADITO_ALPHA_ENABLED=$MERCADITO_ALPHA_ENABLED"
+            echo "MERCADITO_ALPHA_URL_TOKEN=$MERCADITO_ALPHA_URL_TOKEN"
           } > .env
 
       - name: Build image

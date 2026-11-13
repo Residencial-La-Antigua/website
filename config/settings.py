@@ -40,6 +40,26 @@ ANALYTICS_SALT = os.environ.get(
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DEBUG", "True") == "True"
 
+# Mercadito de Vecinos is in a private alpha: it's only reachable through a
+# coded URL (built from MERCADITO_ALPHA_URL_TOKEN, see config/urls.py) and
+# still requires login like the rest of the site. MERCADITO_ALPHA_ENABLED is
+# a kill switch independent of the token, so the feature can be pulled from
+# a deploy dashboard without rotating the URL. Defaults to following DEBUG
+# (on for local dev, off in production unless explicitly enabled) like
+# CSRF_COOKIE_SECURE below.
+MERCADITO_ALPHA_ENABLED = (
+    os.environ.get("MERCADITO_ALPHA_ENABLED", str(DEBUG)) == "True"
+)
+
+# Set MERCADITO_ALPHA_URL_TOKEN in production to a long random value, e.g.
+# `python -c "import secrets; print(secrets.token_urlsafe(12))"`. The
+# fallback below is for local development only and must never be used in
+# production: it is not a secret key, but a guessable token defeats the
+# point of a coded URL.
+MERCADITO_ALPHA_URL_TOKEN = os.environ.get(
+    "MERCADITO_ALPHA_URL_TOKEN", "dev-alpha"
+)
+
 # Comma-separated list of allowed hostnames, e.g. "example.com,www.example.com".
 # Not needed for local dev: Django allows localhost/127.0.0.1 automatically
 # when DEBUG=True regardless of this setting.
@@ -74,6 +94,7 @@ INSTALLED_APPS = [
     "accounts",
     "calendario",
     "noticias",
+    "mercadito",
 ]
 
 AUTH_USER_MODEL = "accounts.User"

@@ -15,6 +15,7 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
+from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import TemplateView
@@ -26,6 +27,12 @@ urlpatterns = [
     path("accounts/", include("accounts.urls")),
     path("calendario/", include("calendario.urls")),
     path("noticias/", include("noticias.urls")),
+    # Coded URL for the Mercadito de Vecinos alpha (see MERCADITO_ALPHA_URL_TOKEN
+    # in config/settings.py) — not linked from anywhere in the site.
+    path(
+        f"mercadito-{settings.MERCADITO_ALPHA_URL_TOKEN}/",
+        include("mercadito.urls"),
+    ),
     path("", HomeView.as_view(), name="home"),
     path(
         "informacion/telefonos-importantes/",
