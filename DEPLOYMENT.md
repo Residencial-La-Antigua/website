@@ -14,6 +14,31 @@ DATABASE_URL="postgres://usuario:contraseña@host:5432/nombre_db"
 ANALYTICS_SALT="<clave larga y aleatoria, distinta de SECRET_KEY>"
 ```
 
+## Alpha de Mercadito de Vecinos
+
+Mientras Mercadito de Vecinos está en alpha, solo es accesible mediante una
+URL codificada (`/mercadito-<token>/`) y requiere inicio de sesión como el
+resto del sitio. Dos variables de entorno controlan esto desde
+[config/settings.py](config/settings.py):
+
+- `MERCADITO_ALPHA_URL_TOKEN`: el token que forma la URL codificada.
+  Obligatoria en producción (`docker compose` se niega a arrancar sin
+  ella); hay que generarla con algo como
+  `python -c "import secrets; print(secrets.token_urlsafe(12))"`, nunca
+  elegirla a mano.
+- `MERCADITO_ALPHA_ENABLED`: interruptor independiente del token — en
+  `False` la ruta responde 404 sin importar si el token es correcto o si el
+  usuario tiene sesión iniciada. Por defecto sigue el valor de `DEBUG`
+  (activa en desarrollo local, apagada en producción salvo que se active
+  explícitamente). Al no ser secreta, conviene definirla como variable de
+  repositorio de GitHub Actions (`vars`) en vez de secreto, para poder
+  activarla/desactivarla sin tocar secretos.
+
+```bash
+MERCADITO_ALPHA_ENABLED="True"
+MERCADITO_ALPHA_URL_TOKEN="<token largo y aleatorio>"
+```
+
 ## Zona horaria del calendario
 
 `config/settings.py` usa `TIME_ZONE = "UTC"` para toda la aplicación, pero la comunidad de residentes vive físicamente en una sola zona horaria real. `RESIDENT_TZ` en [calendario/timezones.py](calendario/timezones.py) es esa zona horaria: se usa para convertir la hora que un residente escribe en el formulario del calendario a UTC antes de guardarla, y de vuelta a la hora local al mostrarla en el calendario.
