@@ -15,6 +15,8 @@ from pathlib import Path
 
 import dj_database_url
 
+from .storages import anuncios_storage_backend
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -199,6 +201,14 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# The "anuncios" storage (used by FotoAnuncio.imagen, see mercadito/models.py)
+# points at an external, S3-compatible bucket when ANUNCIOS_BUCKET_NAME is
+# set (MV3-h) — starting with Google Cloud Storage via its S3
+# interoperability API, see DEPLOYMENT.md — and falls back to local disk
+# (MEDIA_ROOT) otherwise, which is what happens in dev and in tests. See
+# config/storages.py for the env vars this reads and why the selection logic
+# lives in its own function (so it can be unit-tested without hitting the
+# network or needing a real Django app registry).
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
@@ -206,4 +216,5 @@ STORAGES = {
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
+    "anuncios": anuncios_storage_backend(os.environ),
 }

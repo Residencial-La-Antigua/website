@@ -11,6 +11,8 @@ from django.urls import reverse
 from django.utils import timezone
 from PIL import Image as PILImage
 
+from config.storages import anuncios_storage_backend
+
 from .images import resize_foto_anuncio
 from .models import Anuncio, FotoAnuncio, ReporteAnuncio
 from .validators import (
@@ -162,6 +164,32 @@ class FotoAnuncioModelTests(TempMediaRootTestCase):
 
         self.assertFalse(FotoAnuncio.objects.filter(pk=foto.pk).exists())
 
+    def test_deleting_foto_also_deletes_the_file_from_storage(self):
+        anuncio = create_anuncio(create_user("vecino"))
+        foto = FotoAnuncio.objects.create(
+            anuncio=anuncio, imagen=one_pixel_png()
+        )
+        storage, name = foto.imagen.storage, foto.imagen.name
+        self.assertTrue(storage.exists(name))
+
+        foto.delete()
+
+        self.assertFalse(storage.exists(name))
+
+    def test_deleting_anuncio_also_deletes_its_fotos_files_from_storage(
+        self,
+    ):
+        anuncio = create_anuncio(create_user("vecino"))
+        foto = FotoAnuncio.objects.create(
+            anuncio=anuncio, imagen=one_pixel_png()
+        )
+        storage, name = foto.imagen.storage, foto.imagen.name
+        self.assertTrue(storage.exists(name))
+
+        anuncio.delete()
+
+        self.assertFalse(storage.exists(name))
+
     def test_cannot_add_a_fourth_foto(self):
         anuncio = create_anuncio(create_user("vecino"))
         for _ in range(FotoAnuncio.MAX_FOTOS_POR_ANUNCIO):
@@ -310,3 +338,52 @@ class ReporteAnuncioModelTests(TestCase):
         anuncio.delete()
 
         self.assertFalse(ReporteAnuncio.objects.filter(pk=reporte.pk).exists())
+
+
+class AnunciosStorageBackendTests(TestCase):
+    """anuncios_storage_backend (config/storages.py) is a pure function of
+    its env mapping, so it's tested directly instead of through
+    STORAGES/override_settings: FotoAnuncio.imagen's storage is resolved
+    once at import time, so overriding settings.STORAGES in a test doesn't
+    change what an already-defined field actually uses."""
+
+    def test_falls_back_to_local_disk_when_bucket_name_is_unset(self):
+        backend = anuncios_storage_backend({})
+        self.assertEqual(
+            backend,
+            {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        )
+
+    def test_uses_s3_storage_when_bucket_name_is_set(self):
+        backend = anuncios_storage_backend(
+            {
+                "ANUNCIOS_BUCKET_NAME": "anuncios-la-antigua",
+                "ANUNCIOS_BUCKET_ENDPOINT_URL": "https://storage.googleapis.com",
+                "ANUNCIOS_BUCKET_REGION": "us-central1",
+                "ANUNCIOS_BUCKET_ACCESS_KEY_ID": "clave-id",
+                "ANUNCIOS_BUCKET_SECRET_ACCESS_KEY": "clave-secreta",
+            }
+        )
+
+        self.assertEqual(backend["BACKEND"], "storages.backends.s3.S3Storage")
+        self.assertEqual(
+            backend["OPTIONS"],
+            {
+                "bucket_name": "anuncios-la-antigua",
+                "endpoint_url": "https://storage.googleapis.com",
+                "region_name": "us-central1",
+                "access_key": "clave-id",
+                "secret_key": "clave-secreta",
+                "default_acl": None,
+                "querystring_auth": False,
+                "file_overwrite": False,
+            },
+        )
+
+    def test_bucket_is_never_public_or_query_string_signed(self):
+        backend = anuncios_storage_backend(
+            {"ANUNCIOS_BUCKET_NAME": "anuncios-la-antigua"}
+        )
+
+        self.assertIsNone(backend["OPTIONS"]["default_acl"])
+        self.assertFalse(backend["OPTIONS"]["querystring_auth"])

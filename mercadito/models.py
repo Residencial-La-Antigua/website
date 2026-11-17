@@ -1,12 +1,23 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.files.storage import storages
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 from .images import resize_foto_anuncio
 from .validators import (
     validate_foto_anuncio_format,
     validate_foto_anuncio_size,
 )
+
+
+def anuncios_storage():
+    """Passed as a callable (not storages["anuncios"] directly) so
+    FileField.deconstruct() freezes this dotted reference in migrations
+    instead of baking in whatever concrete backend happens to be
+    configured when `makemigrations` is run (see MV3-h)."""
+    return storages["anuncios"]
 
 
 class Anuncio(models.Model):
@@ -82,6 +93,7 @@ class FotoAnuncio(models.Model):
     imagen = models.ImageField(
         "imagen",
         upload_to="mercadito/fotos/%Y/%m/",
+        storage=anuncios_storage,
         validators=[validate_foto_anuncio_size, validate_foto_anuncio_format],
     )
     orden = models.PositiveSmallIntegerField("orden", default=0)
@@ -108,6 +120,17 @@ class FotoAnuncio(models.Model):
         if self._state.adding:
             self.imagen = resize_foto_anuncio(self.imagen)
         super().save(*args, **kwargs)
+
+
+@receiver(post_delete, sender=FotoAnuncio)
+def eliminar_archivo_de_foto_anuncio(sender, instance, **kwargs):
+    """Deletes the backing file from storage (bucket or disk) whenever a
+    FotoAnuncio row is deleted — directly, or cascaded from deleting its
+    Anuncio. post_delete (not an override of delete()) is what reliably
+    fires for both: Django's cascade collector bulk-deletes rows without
+    calling each instance's delete() method, but it does send this signal
+    for every row it removes."""
+    instance.imagen.delete(save=False)
 
 
 class ReporteAnuncio(models.Model):
