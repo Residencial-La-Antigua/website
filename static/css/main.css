@@ -6,6 +6,7 @@
   --color-accent: #a6552e;
   --color-bg: #f4efe1;
   --color-surface: #fffcf5;
+  --color-info-card-bg: #f9f6ec;
   --color-text: #26332a;
   --color-text-light: #ffffff;
   --color-text-muted: #556056;
@@ -83,7 +84,8 @@ body {
 
 h1,
 h2,
-h3 {
+h3,
+h4 {
   font-family: var(--font-serif);
   text-wrap: balance;
 }

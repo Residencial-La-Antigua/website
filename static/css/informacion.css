@@ -48,6 +48,8 @@
 }
 
 .info-section h2 {
+  border-top: 1px solid #f0ece4;
+  padding-top: 1.25rem;
   margin: 0 0 1rem;
   font-size: 1.25rem;
   font-weight: 600;
@@ -68,12 +70,7 @@
 .phone-card {
   border-radius: 12px;
   padding: 1rem;
-  transition: transform 0.3s ease-in-out;
   text-align: center;
-}
-
-.phone-card:hover {
-  transform: scale(1.1);
 }
 
 .phone-card--danger {
@@ -115,11 +112,10 @@
 /* Servicios públicos / Denuncias anónimas cards */
 
 .info-card {
-  background: var(--color-surface);
+  background: var(--color-info-card-bg);
   border: 1px solid var(--color-border);
   border-radius: 12px;
   padding: 1rem 1.25rem;
-  transition: transform 0.3s ease-in-out;
 }
 
 .info-card h4 {
@@ -128,16 +124,19 @@
   margin-bottom: 0.6rem;
 }
 
-.info-card:hover {
-  transform: scale(1.05);
-}
-
 .info-card--wide {
   padding: 1.25rem 1.5rem;
 }
 
+.info-card--wide p {
+  font-size: 0.9rem;
+  line-height: 1.6;
+  margin: 0 0 0.75rem;
+}
+
+.waste-section .info-card__title,
 .info-card__title {
-  font-size: 1rem;
+  font-size: 1.1rem;
   margin: 0 0 0.6rem;
 }
 
@@ -172,8 +171,9 @@
   text-decoration: underline;
 }
 
+.info-card--wide .info-card__meta,
 .info-card__meta {
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   color: var(--color-text-muted);
   margin: 0 0 0.5rem;
   line-height: 1.5;
@@ -194,7 +194,7 @@
 .info-card__list {
   margin: 0 0 0.75rem;
   padding-left: 1.1rem;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   line-height: 1.7;
   list-style-type: disc;
 }
@@ -222,13 +222,33 @@
 
 /* Recolección de basura y reciclaje */
 
+.waste-intro {
+  background: var(--color-primary-pale);
+  border-left: 4px solid var(--info-ok-text);
+  border-radius: 14px;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 2rem;
+}
+
 .waste-section {
   margin-bottom: 2.5rem;
 }
 
 .waste-section h2 {
+  border-top: 1px solid #f0ece4;
   margin: 0 0 0.5rem;
   font-size: 1.25rem;
+  padding-top: 1.5rem;
+}
+
+.waste-section h3 {
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.waste-section .info-card h4 {
+  font-size: 1rem;
+  margin: 0 0 0.75rem;
 }
 
 .waste-when {
@@ -239,7 +259,7 @@
 }
 
 .waste-note {
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   color: var(--color-text-muted);
   background: var(--color-border-soft);
   border-radius: 8px;
@@ -294,7 +314,7 @@
 }
 
 .waste-item-success {
-  display: inline-block;
+  display: block;
   padding-left: 22px;
   background-image: url('data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2720%27%20height%3D%2720%27%20viewBox%3D%270%200%2020%2020%27%3E%3Ctext%20x%3D%270%27%20y%3D%2716%27%20font-size%3D%2716%27%3E%E2%9C%85%3C/text%3E%3C/svg%3E');
   background-repeat: no-repeat;
@@ -304,7 +324,7 @@
 }
 
 .waste-item-fail {
-  display: inline-block;
+  display: block;
   padding-left: 22px;
   background-image: url('data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2720%27%20height%3D%2720%27%20viewBox%3D%270%200%2020%2020%27%3E%3Ctext%20x%3D%270%27%20y%3D%2716%27%20font-size%3D%2716%27%3E%F0%9F%9A%AB%3C/text%3E%3C/svg%3E');
   background-repeat: no-repeat;
@@ -318,17 +338,29 @@
   text-decoration: underline;
 }
 
-.sorting-info {
+.organic-box {
+  background: var(--info-ok-bg);
+  border-left: 4px solid var(--info-ok-text);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
   margin-top: 1.5rem;
 }
 
-.sorting-info h3 {
+.organic-box h3 {
+  color: var(--info-ok-text);
   font-size: 1rem;
-  margin: 0 0 0.5rem;
+  margin: 0 0 1rem;
 }
 
-.sorting-info > p {
-  margin-bottom: 1.5rem;
+.waste-intro p,
+.organic-box p {
+  font-size: 0.9rem;
+  margin: 0 0 1rem;
+}
+
+.waste-intro p:last-child,
+.organic-box p:last-child {
+  margin-bottom: 0.5rem;
 }
 
 /* Desechos no tradicionales: numbered steps + cost/response-time stats */
