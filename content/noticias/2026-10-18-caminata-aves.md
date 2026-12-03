@@ -27,7 +27,7 @@ Costa Rica alberga una extraordinaria diversidad de aves, muchas de las cuales t
 _18 de octubre de 2026 | 7:00–9:30 a. m. | Guía: Jeffrey Otico | 27 especies observadas_
 
 | Español                  | Científico                  | Inglés                    |
-| ------------------------ | --------------------------- | ------------------------- |
+| :----------------------- | :-------------------------- | :------------------------ |
 | Bienteveo Grande         | _Pitangus sulphuratus_      | Great Kiskadee            |
 | Cacique veranero         | _Icterus galbula_           | Baltimore Oriole          |
 | Caracara Cargahuesos     | _Caracara cheriway_         | Crested Caracara          |

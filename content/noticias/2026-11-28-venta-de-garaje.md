@@ -19,7 +19,7 @@ Durante el evento y el día siguiente, varios vecinos se destacaron por sus dona
 **Ingresos correspondientes a la plataforma digital**
 
 | Concepto                    | Monto        |
-| --------------------------- | :----------- |
+| :-------------------------- | :----------- |
 | Ventas directas             | ₡ 49.795     |
 | Tres donaciones anónimas    | ₡ 5.500      |
 | Eddie Calvo                 | ₡ 15.000     |
