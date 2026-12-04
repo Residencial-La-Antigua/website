@@ -1,11 +1,16 @@
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
+from django.urls import reverse_lazy
+from django.utils import timezone
 from django.views import View
-from django.views.generic import TemplateView
+from django.views.generic import FormView, TemplateView
 
-from .models import FotoAnuncio
+from .dates import add_months
+from .forms import AnuncioForm
+from .models import Anuncio, FotoAnuncio
 
 
 class AlphaGatedMixin:
@@ -43,3 +48,31 @@ class FotoAnuncioImageView(AlphaGatedMixin, LoginRequiredMixin, View):
     def get(self, request, anuncio_id, pk):
         foto = get_object_or_404(FotoAnuncio, pk=pk, anuncio_id=anuncio_id)
         return FileResponse(foto.imagen.open("rb"))
+
+
+class PublicarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, FormView):
+    """Publish form for a new Anuncio. Only the Artículo category is wired
+    up so far (MV3-c, see AnuncioForm); Servicio (MV3-d) and Evento
+    (MV3-e) each extend the form and this view's branching when they
+    land. Redirects back to itself: there's no listing/detail page to
+    send someone to yet (MV2-b, MV4-a)."""
+
+    template_name = "mercadito/publicar.html"
+    form_class = AnuncioForm
+    success_url = reverse_lazy("mercadito-publicar")
+
+    def form_valid(self, form):
+        hoy = timezone.now().date()
+        anuncio = Anuncio.objects.create(
+            proveedor=self.request.user,
+            categoria=form.cleaned_data["categoria"],
+            titulo=form.cleaned_data["titulo"],
+            descripcion=form.cleaned_data["descripcion"],
+            precio=form.cleaned_data["precio"],
+            fecha_verificacion=hoy,
+            fecha_vencimiento=add_months(hoy, 3),
+        )
+        for foto in form.cleaned_data["fotos"]:
+            FotoAnuncio.objects.create(anuncio=anuncio, imagen=foto)
+        messages.success(self.request, "Tu anuncio fue publicado.")
+        return super().form_valid(form)

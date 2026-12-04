@@ -3,6 +3,7 @@ import tempfile
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
@@ -13,6 +14,7 @@ from PIL import Image as PILImage
 
 from config.storages import anuncios_storage_backend
 
+from .dates import add_months
 from .images import resize_foto_anuncio
 from .models import Anuncio, FotoAnuncio, ReporteAnuncio
 from .validators import (
@@ -318,6 +320,98 @@ class FotoAnuncioImageViewTests(TempMediaRootTestCase):
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 404)
+
+
+@override_settings(STORAGES=_STORAGES_WITHOUT_MANIFEST)
+class PublicarAnuncioViewTests(TempMediaRootTestCase):
+    def setUp(self):
+        self.proveedor = create_user("vecino")
+        self.url = reverse("mercadito-publicar")
+
+    def _post(self, **overrides):
+        data = {
+            "categoria": Anuncio.Categoria.ARTICULO,
+            "titulo": "Bicicleta usada",
+            "descripcion": "Bicicleta en buen estado, poco uso",
+            "precio": "₡50 000",
+            "fotos": [one_pixel_png()],
+            **overrides,
+        }
+        self.client.force_login(self.proveedor)
+        return self.client.post(self.url, data)
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=False)
+    def test_disabled_returns_404_even_when_logged_in(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 404)
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_requires_login(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={self.url}",
+            fetch_redirect_response=False,
+        )
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_valid_submission_creates_a_published_anuncio(self):
+        hoy = timezone.now().date()
+
+        response = self._post()
+
+        anuncio = Anuncio.objects.get(titulo="Bicicleta usada")
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertEqual(anuncio.proveedor, self.proveedor)
+        self.assertEqual(anuncio.categoria, Anuncio.Categoria.ARTICULO)
+        self.assertEqual(anuncio.estado, Anuncio.Estado.PUBLICADO)
+        self.assertEqual(anuncio.fecha_verificacion, hoy)
+        self.assertEqual(anuncio.fecha_vencimiento, add_months(hoy, 3))
+        self.assertEqual(anuncio.fotos.count(), 1)
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_valid_submission_shows_success_message(self):
+        response = self._post()
+        messages_list = list(get_messages(response.wsgi_request))
+        self.assertEqual(len(messages_list), 1)
+        self.assertEqual(str(messages_list[0]), "Tu anuncio fue publicado.")
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_requires_at_least_one_foto(self):
+        response = self._post(fotos=[])
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Anuncio.objects.exists())
+        self.assertContains(response, "Agregá al menos una foto.")
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_rejects_more_than_max_fotos(self):
+        fotos = [
+            one_pixel_png()
+            for _ in range(FotoAnuncio.MAX_FOTOS_POR_ANUNCIO + 1)
+        ]
+        response = self._post(fotos=fotos)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Anuncio.objects.exists())
+        self.assertContains(response, "como máximo")
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_rejects_non_image_foto_content(self):
+        fake = SimpleUploadedFile(
+            "foto.jpg", b"esto no es una imagen", content_type="image/jpeg"
+        )
+        response = self._post(fotos=[fake])
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Anuncio.objects.exists())
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_categoria_field_only_offers_articulo(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.get(self.url)
+        self.assertEqual(
+            response.context["form"].fields["categoria"].choices,
+            [(Anuncio.Categoria.ARTICULO, Anuncio.Categoria.ARTICULO.label)],
+        )
 
 
 class ReporteAnuncioModelTests(TestCase):

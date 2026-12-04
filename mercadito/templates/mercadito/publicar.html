@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Publicar anuncio{% endblock %}
+
+{% block content %}
+<article class="card">
+  <h1>Publicar anuncio</h1>
+  <form method="post" enctype="multipart/form-data" id="publicar-anuncio-form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <p>
+      {{ form.categoria.label_tag }}
+      {{ form.categoria }}
+      {{ form.categoria.errors }}
+    </p>
+    <div data-categoria-fields="articulo">
+      <p>
+        {{ form.titulo.label_tag }}
+        {{ form.titulo }}
+        {{ form.titulo.errors }}
+      </p>
+      <p>
+        {{ form.descripcion.label_tag }}
+        {{ form.descripcion }}
+        {{ form.descripcion.errors }}
+      </p>
+      <p>
+        {{ form.precio.label_tag }}
+        {{ form.precio }}
+        {{ form.precio.errors }}
+      </p>
+      <p>
+        {{ form.fotos.label_tag }}
+        {{ form.fotos }}
+        {{ form.fotos.errors }}
+      </p>
+    </div>
+    <button type="submit" class="btn">Publicar</button>
+  </form>
+</article>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/mercadito.js' %}"></script>
+{% endblock %}

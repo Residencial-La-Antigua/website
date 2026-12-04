@@ -19,3 +19,7 @@ db.sqlite3
 
 # collectstatic output (production only)
 /staticfiles/
+
+# Uploaded anuncio photos when ANUNCIOS_BUCKET_NAME is unset (dev fallback
+# to local disk, see config/storages.py)
+/media/

@@ -1,6 +1,10 @@
 from django.urls import path
 
-from .views import AlphaPlaceholderView, FotoAnuncioImageView
+from .views import (
+    AlphaPlaceholderView,
+    FotoAnuncioImageView,
+    PublicarAnuncioView,
+)
 
 urlpatterns = [
     path("", AlphaPlaceholderView.as_view(), name="mercadito-alpha"),
@@ -9,4 +13,5 @@ urlpatterns = [
         FotoAnuncioImageView.as_view(),
         name="foto-anuncio-imagen",
     ),
+    path("publicar/", PublicarAnuncioView.as_view(), name="mercadito-publicar"),
 ]

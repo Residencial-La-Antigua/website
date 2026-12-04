@@ -1,0 +1,33 @@
+document.addEventListener('DOMContentLoaded', function () {
+  var categoriaSelect = document.getElementById('id_categoria');
+  var fieldGroups = document.querySelectorAll('[data-categoria-fields]');
+
+  function syncCategoriaFields() {
+    if (!categoriaSelect) return;
+    var selected = categoriaSelect.value;
+    fieldGroups.forEach(function (group) {
+      group.hidden = group.dataset.categoriaFields !== selected;
+    });
+  }
+
+  if (categoriaSelect) {
+    categoriaSelect.addEventListener('change', syncCategoriaFields);
+    syncCategoriaFields();
+  }
+
+  var descripcion = document.getElementById('id_descripcion');
+  if (descripcion) {
+    var maxLength = parseInt(descripcion.getAttribute('maxlength'), 10) || 200;
+    var counter = document.createElement('span');
+    counter.className = 'helptext';
+    counter.id = 'descripcion-counter';
+    descripcion.insertAdjacentElement('afterend', counter);
+
+    function syncCounter() {
+      counter.textContent = descripcion.value.length + '/' + maxLength;
+    }
+
+    descripcion.addEventListener('input', syncCounter);
+    syncCounter();
+  }
+});
