@@ -74,6 +74,7 @@ Driver commands:
 | `click <selector>`           |                                                             |
 | `fill <selector> <value...>` |                                                             |
 | `select <selector> <value>`  | for `<select>` elements, e.g. the calendar's year picker    |
+| `upload <selector> <path...>`| sets file(s) on a `<input type=file>`, space-separated for multiple |
 | `press <key>`                |                                                             |
 | `text <selector>`            | prints `textContent`                                        |
 | `value <selector>`           | prints the input/select value                               |
