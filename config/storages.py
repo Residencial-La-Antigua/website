@@ -9,6 +9,13 @@ def anuncios_storage_backend(env):
     if not bucket_name:
         return {"BACKEND": "django.core.files.storage.FileSystemStorage"}
 
+    # botocore >=1.36 attaches a checksum to every S3 request by default
+    # (AWS-only behavior). Google Cloud Storage's S3-interoperability API
+    # doesn't understand that checksum and rejects the request with
+    # SignatureDoesNotMatch, so it's turned back off here. Harmless for any
+    # other S3-compatible provider too.
+    from botocore.config import Config
+
     return {
         "BACKEND": "storages.backends.s3.S3Storage",
         "OPTIONS": {
@@ -22,5 +29,9 @@ def anuncios_storage_backend(env):
             "default_acl": None,
             "querystring_auth": False,
             "file_overwrite": False,
+            "client_config": Config(
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+            ),
         },
     }

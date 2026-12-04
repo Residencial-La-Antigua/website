@@ -365,9 +365,10 @@ class AnunciosStorageBackendTests(TestCase):
             }
         )
 
+        options = backend["OPTIONS"]
         self.assertEqual(backend["BACKEND"], "storages.backends.s3.S3Storage")
         self.assertEqual(
-            backend["OPTIONS"],
+            {k: v for k, v in options.items() if k != "client_config"},
             {
                 "bucket_name": "anuncios-la-antigua",
                 "endpoint_url": "https://storage.googleapis.com",
@@ -378,6 +379,16 @@ class AnunciosStorageBackendTests(TestCase):
                 "querystring_auth": False,
                 "file_overwrite": False,
             },
+        )
+        # Works around botocore >=1.36 defaulting to AWS-only checksums
+        # that break GCS's S3-interoperability API (see config/storages.py).
+        self.assertEqual(
+            options["client_config"].request_checksum_calculation,
+            "when_required",
+        )
+        self.assertEqual(
+            options["client_config"].response_checksum_validation,
+            "when_required",
         )
 
     def test_bucket_is_never_public_or_query_string_signed(self):
