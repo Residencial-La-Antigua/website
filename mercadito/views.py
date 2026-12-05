@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse_lazy
@@ -86,22 +88,47 @@ class PublicarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, FormView):
             if es_evento
             else add_months(hoy, MESES_VENCIMIENTO_POR_CATEGORIA[categoria])
         )
-        anuncio = Anuncio.objects.create(
-            proveedor=self.request.user,
-            categoria=categoria,
-            titulo=form.cleaned_data["titulo"],
-            descripcion=form.cleaned_data["descripcion"],
-            precio=form.cleaned_data["precio"],
-            fecha_evento=form.cleaned_data["fecha_evento"],
-            hora_evento=form.cleaned_data["hora_evento"],
-            lugar_evento=form.cleaned_data["lugar_evento"],
-            incluir_direccion=form.cleaned_data["incluir_direccion"],
-            calle=form.cleaned_data["calle"],
-            numero_casa=form.cleaned_data["numero_casa"],
-            fecha_verificacion=hoy,
-            fecha_vencimiento=fecha_vencimiento,
-        )
-        for foto in form.cleaned_data["fotos"]:
-            FotoAnuncio.objects.create(anuncio=anuncio, imagen=foto)
+
+        with transaction.atomic():
+            # AnuncioForm.clean() already checked MAX_ANUNCIOS_PUBLICADOS,
+            # but without a lock, two concurrent submissions from the same
+            # provider could both pass that check before either INSERT
+            # lands (TOCTOU) and together exceed the limit. Locking the
+            # provider's own row serializes that — a no-op on SQLite
+            # (dev/tests), a real lock on Postgres (production).
+            get_user_model().objects.select_for_update().get(
+                pk=self.request.user.pk
+            )
+            publicados = Anuncio.objects.filter(
+                proveedor=self.request.user, estado=Anuncio.Estado.PUBLICADO
+            ).count()
+            if publicados >= settings.MAX_ANUNCIOS_PUBLICADOS:
+                form.add_error(
+                    None,
+                    "Alcanzaste el límite de "
+                    f"{settings.MAX_ANUNCIOS_PUBLICADOS} anuncios "
+                    "publicados. Podés archivar anuncios para publicar "
+                    "más.",
+                )
+                return self.form_invalid(form)
+
+            anuncio = Anuncio.objects.create(
+                proveedor=self.request.user,
+                categoria=categoria,
+                titulo=form.cleaned_data["titulo"],
+                descripcion=form.cleaned_data["descripcion"],
+                precio=form.cleaned_data["precio"],
+                fecha_evento=form.cleaned_data["fecha_evento"],
+                hora_evento=form.cleaned_data["hora_evento"],
+                lugar_evento=form.cleaned_data["lugar_evento"],
+                incluir_direccion=form.cleaned_data["incluir_direccion"],
+                calle=form.cleaned_data["calle"],
+                numero_casa=form.cleaned_data["numero_casa"],
+                fecha_verificacion=hoy,
+                fecha_vencimiento=fecha_vencimiento,
+            )
+            for foto in form.cleaned_data["fotos"]:
+                FotoAnuncio.objects.create(anuncio=anuncio, imagen=foto)
+
         messages.success(self.request, "Tu anuncio fue publicado.")
         return super().form_valid(form)

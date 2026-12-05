@@ -159,7 +159,11 @@ class AnuncioForm(forms.ModelForm):
 
         # Only applies to a brand-new Anuncio (MV3-g): editing an existing
         # one (#72 reuses this form) must not re-count it against its own
-        # provider's limit.
+        # provider's limit. This check is unlocked, fast UX feedback in
+        # the common case; PublicarAnuncioView.form_valid() re-checks it
+        # again under a row lock right before the INSERT, which is the
+        # authoritative guard against two concurrent submissions both
+        # passing this check before either lands (TOCTOU).
         if not self.instance.pk:
             publicados = Anuncio.objects.filter(
                 proveedor=self.user, estado=Anuncio.Estado.PUBLICADO
