@@ -963,6 +963,20 @@ form .helptext {
   color: var(--color-text-muted);
 }
 
+form p.form-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+form p.form-checkbox input[type='checkbox'] {
+  width: auto;
+}
+
+form p.form-checkbox label {
+  margin-bottom: 0;
+}
+
 .errorlist,
 .card.signup ul.errorlist {
   list-style: none;

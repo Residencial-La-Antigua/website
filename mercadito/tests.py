@@ -535,6 +535,54 @@ class PublicarAnuncioViewTests(TempMediaRootTestCase):
         self.assertFalse(Anuncio.objects.exists())
         self.assertContains(response, "como máximo")
 
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_incluir_direccion_unchecked_by_default(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.get(self.url)
+        self.assertFalse(response.context["form"]["incluir_direccion"].value())
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_calle_and_numero_casa_prefilled_from_profile(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.get(self.url)
+        form = response.context["form"]
+        self.assertEqual(form["calle"].value(), self.proveedor.street)
+        self.assertEqual(
+            form["numero_casa"].value(), self.proveedor.house_number
+        )
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_incluir_direccion_checked_requires_calle_and_numero_casa(self):
+        response = self._post(incluir_direccion=True, calle="", numero_casa="")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Anuncio.objects.exists())
+        self.assertContains(response, "Ingresá la calle.")
+        self.assertContains(response, "Ingresá el número de casa.")
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_incluir_direccion_checked_saves_address(self):
+        response = self._post(
+            incluir_direccion=True, calle="Calle Jade", numero_casa="42"
+        )
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        anuncio = Anuncio.objects.get(titulo="Bicicleta usada")
+        self.assertTrue(anuncio.incluir_direccion)
+        self.assertEqual(anuncio.calle, "Calle Jade")
+        self.assertEqual(anuncio.numero_casa, "42")
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_incluir_direccion_unchecked_never_saves_an_address(self):
+        # incluir_direccion absent from the POST data == unchecked, same as
+        # a real browser submission; calle/numero_casa are still sent
+        # (e.g. a stale value in the DOM) to confirm the server ignores
+        # them regardless, not just the browser hiding the fields.
+        response = self._post(calle="Calle Jade", numero_casa="42")
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        anuncio = Anuncio.objects.get(titulo="Bicicleta usada")
+        self.assertFalse(anuncio.incluir_direccion)
+        self.assertEqual(anuncio.calle, "")
+        self.assertEqual(anuncio.numero_casa, "")
+
 
 class ReporteAnuncioModelTests(TestCase):
     def test_same_user_cannot_report_the_same_anuncio_twice(self):

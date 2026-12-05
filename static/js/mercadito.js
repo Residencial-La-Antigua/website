@@ -15,6 +15,19 @@ document.addEventListener('DOMContentLoaded', function () {
     syncCategoriaFields();
   }
 
+  var incluirDireccion = document.getElementById('id_incluir_direccion');
+  var direccionGroup = document.querySelector('[data-incluir-direccion-fields]');
+
+  function syncDireccionFields() {
+    if (!incluirDireccion || !direccionGroup) return;
+    direccionGroup.hidden = !incluirDireccion.checked;
+  }
+
+  if (incluirDireccion) {
+    incluirDireccion.addEventListener('change', syncDireccionFields);
+    syncDireccionFields();
+  }
+
   var descripcion = document.getElementById('id_descripcion');
   if (descripcion) {
     var maxLength = parseInt(descripcion.getAttribute('maxlength'), 10) || 200;

@@ -51,11 +51,15 @@ class AnuncioForm(forms.ModelForm):
             "fecha_evento",
             "hora_evento",
             "lugar_evento",
+            "incluir_direccion",
+            "calle",
+            "numero_casa",
         )
         labels: ClassVar = {
             # Generic enough to cover both an item's price and an event's
             # cost, so it doesn't need to change per category (MV3-e).
             "precio": "Precio o costo",
+            "incluir_direccion": "Incluir dirección de mi casa",
         }
         widgets: ClassVar = {
             "descripcion": forms.Textarea(attrs={"maxlength": 200}),
@@ -63,7 +67,7 @@ class AnuncioForm(forms.ModelForm):
             "hora_evento": forms.TimeInput(attrs={"type": "time"}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         # Artículo (MV3-c) and Servicio (MV3-d) share this same field set
         # (only whether a foto is required differs — see clean_fotos).
@@ -76,6 +80,12 @@ class AnuncioForm(forms.ModelForm):
             (Anuncio.Categoria.EVENTO, Anuncio.Categoria.EVENTO.label),
         ]
         self.initial.setdefault("categoria", Anuncio.Categoria.ARTICULO)
+        # Prefills calle/numero_casa from the resident's own profile
+        # (MV3-f); only matters for the initial, unbound render — a
+        # submitted value always wins over this.
+        if user is not None and not self.is_bound:
+            self.fields["calle"].initial = user.street
+            self.fields["numero_casa"].initial = user.house_number
 
     def clean_fotos(self):
         fotos = self.cleaned_data.get("fotos") or []
@@ -129,3 +139,19 @@ class AnuncioForm(forms.ModelForm):
                 "Ingresá la hora del evento.", code="hora_evento_requerida"
             )
         return hora_evento
+
+    def clean(self):
+        cleaned_data = super().clean()
+        # calle/numero_casa are only required while incluir_direccion is
+        # checked (MV3-f); unchecked, no address is kept at all — this
+        # also covers unchecking it on an edit (#72 reuses this form),
+        # which must clear whatever address was there before.
+        if cleaned_data.get("incluir_direccion"):
+            if not cleaned_data.get("calle"):
+                self.add_error("calle", "Ingresá la calle.")
+            if not cleaned_data.get("numero_casa"):
+                self.add_error("numero_casa", "Ingresá el número de casa.")
+        else:
+            cleaned_data["calle"] = ""
+            cleaned_data["numero_casa"] = ""
+        return cleaned_data

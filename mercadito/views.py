@@ -69,6 +69,11 @@ class PublicarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, FormView):
     form_class = AnuncioForm
     success_url = reverse_lazy("mercadito-publicar")
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
     def form_valid(self, form):
         hoy = timezone.now().date()
         categoria = form.cleaned_data["categoria"]
@@ -90,6 +95,9 @@ class PublicarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, FormView):
             fecha_evento=form.cleaned_data["fecha_evento"],
             hora_evento=form.cleaned_data["hora_evento"],
             lugar_evento=form.cleaned_data["lugar_evento"],
+            incluir_direccion=form.cleaned_data["incluir_direccion"],
+            calle=form.cleaned_data["calle"],
+            numero_casa=form.cleaned_data["numero_casa"],
             fecha_verificacion=hoy,
             fecha_vencimiento=fecha_vencimiento,
         )
