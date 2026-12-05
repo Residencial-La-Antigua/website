@@ -62,6 +62,11 @@ MERCADITO_ALPHA_URL_TOKEN = os.environ.get(
     "MERCADITO_ALPHA_URL_TOKEN", "dev-alpha"
 )
 
+# Max Anuncios a resident can have in estado=publicado at once (MV3-g).
+# Configurable so it can be tuned without a code change if 30 turns out to
+# be too low/high in practice.
+MAX_ANUNCIOS_PUBLICADOS = int(os.environ.get("MAX_ANUNCIOS_PUBLICADOS", "30"))
+
 # Comma-separated list of allowed hostnames, e.g. "example.com,www.example.com".
 # Not needed for local dev: Django allows localhost/127.0.0.1 automatically
 # when DEBUG=True regardless of this setting.

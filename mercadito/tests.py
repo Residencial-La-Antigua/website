@@ -16,6 +16,7 @@ from PIL import Image as PILImage
 from config.storages import anuncios_storage_backend
 
 from .dates import add_months
+from .forms import AnuncioForm
 from .images import resize_foto_anuncio
 from .models import Anuncio, FotoAnuncio, ReporteAnuncio
 from .validators import (
@@ -592,6 +593,96 @@ class PublicarAnuncioViewTests(TempMediaRootTestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Anuncio.objects.exists())
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_rejects_the_31st_published_anuncio(self):
+        for i in range(30):
+            create_anuncio(self.proveedor, titulo=f"Anuncio {i}")
+
+        response = self._post()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            Anuncio.objects.filter(proveedor=self.proveedor).count(), 30
+        )
+        self.assertContains(
+            response,
+            "Alcanzaste el límite de 30 anuncios publicados. Podés "
+            "archivar anuncios para publicar más.",
+        )
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_accepts_exactly_the_30th_published_anuncio(self):
+        for i in range(29):
+            create_anuncio(self.proveedor, titulo=f"Anuncio {i}")
+
+        response = self._post()
+
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertEqual(
+            Anuncio.objects.filter(proveedor=self.proveedor).count(), 30
+        )
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True, MAX_ANUNCIOS_PUBLICADOS=2)
+    def test_limit_is_configurable_via_settings(self):
+        for i in range(2):
+            create_anuncio(self.proveedor, titulo=f"Anuncio {i}")
+
+        response = self._post()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            Anuncio.objects.filter(titulo="Bicicleta usada").exists()
+        )
+        self.assertContains(
+            response, "Alcanzaste el límite de 2 anuncios publicados."
+        )
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_archived_anuncios_dont_count_toward_the_limit(self):
+        for i in range(30):
+            create_anuncio(
+                self.proveedor,
+                titulo=f"Anuncio {i}",
+                estado=Anuncio.Estado.ARCHIVADO,
+            )
+
+        response = self._post()
+
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_limit_only_counts_the_current_users_own_anuncios(self):
+        otro_vecino = create_user("otro_vecino")
+        for i in range(30):
+            create_anuncio(otro_vecino, titulo=f"Anuncio de otro {i}")
+
+        response = self._post()
+
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+
+
+class AnuncioFormLimitTests(TestCase):
+    def test_editing_an_existing_anuncio_does_not_count_against_its_own_limit(
+        self,
+    ):
+        proveedor = create_user("vecino")
+        for i in range(30):
+            create_anuncio(proveedor, titulo=f"Anuncio {i}")
+        existente = Anuncio.objects.first()
+
+        form = AnuncioForm(
+            data={
+                "categoria": Anuncio.Categoria.SERVICIO,
+                "titulo": "Anuncio editado",
+                "descripcion": "Descripción actualizada",
+                "precio": "",
+            },
+            instance=existente,
+            user=proveedor,
+        )
+
+        self.assertTrue(form.is_valid(), form.errors)
 
 
 class ReporteAnuncioModelTests(TestCase):

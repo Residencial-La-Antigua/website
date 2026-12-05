@@ -1,6 +1,7 @@
 from typing import ClassVar
 
 from django import forms
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
@@ -80,6 +81,7 @@ class AnuncioForm(forms.ModelForm):
             (Anuncio.Categoria.EVENTO, Anuncio.Categoria.EVENTO.label),
         ]
         self.initial.setdefault("categoria", Anuncio.Categoria.ARTICULO)
+        self.user = user
         # Prefills calle/numero_casa from the resident's own profile
         # (MV3-f); only matters for the initial, unbound render — a
         # submitted value always wins over this.
@@ -154,4 +156,20 @@ class AnuncioForm(forms.ModelForm):
         else:
             cleaned_data["calle"] = ""
             cleaned_data["numero_casa"] = ""
+
+        # Only applies to a brand-new Anuncio (MV3-g): editing an existing
+        # one (#72 reuses this form) must not re-count it against its own
+        # provider's limit.
+        if not self.instance.pk:
+            publicados = Anuncio.objects.filter(
+                proveedor=self.user, estado=Anuncio.Estado.PUBLICADO
+            ).count()
+            if publicados >= settings.MAX_ANUNCIOS_PUBLICADOS:
+                raise ValidationError(
+                    "Alcanzaste el límite de "
+                    f"{settings.MAX_ANUNCIOS_PUBLICADOS} anuncios "
+                    "publicados. Podés archivar anuncios para publicar "
+                    "más.",
+                    code="limite_anuncios_publicados",
+                )
         return cleaned_data
