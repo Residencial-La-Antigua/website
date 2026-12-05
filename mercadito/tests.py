@@ -405,13 +405,44 @@ class PublicarAnuncioViewTests(TempMediaRootTestCase):
         self.assertFalse(Anuncio.objects.exists())
 
     @override_settings(MERCADITO_ALPHA_ENABLED=True)
-    def test_categoria_field_only_offers_articulo(self):
+    def test_categoria_field_offers_articulo_and_servicio(self):
         self.client.force_login(self.proveedor)
         response = self.client.get(self.url)
         self.assertEqual(
             response.context["form"].fields["categoria"].choices,
-            [(Anuncio.Categoria.ARTICULO, Anuncio.Categoria.ARTICULO.label)],
+            [
+                (Anuncio.Categoria.ARTICULO, Anuncio.Categoria.ARTICULO.label),
+                (Anuncio.Categoria.SERVICIO, Anuncio.Categoria.SERVICIO.label),
+            ],
         )
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_servicio_does_not_require_fotos(self):
+        response = self._post(categoria=Anuncio.Categoria.SERVICIO, fotos=[])
+        anuncio = Anuncio.objects.get(titulo="Bicicleta usada")
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertEqual(anuncio.categoria, Anuncio.Categoria.SERVICIO)
+        self.assertEqual(anuncio.fotos.count(), 0)
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_servicio_still_rejects_more_than_max_fotos(self):
+        fotos = [
+            one_pixel_png()
+            for _ in range(FotoAnuncio.MAX_FOTOS_POR_ANUNCIO + 1)
+        ]
+        response = self._post(categoria=Anuncio.Categoria.SERVICIO, fotos=fotos)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Anuncio.objects.exists())
+        self.assertContains(response, "como máximo")
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_servicio_fecha_vencimiento_is_12_months_later(self):
+        hoy = timezone.now().date()
+
+        self._post(categoria=Anuncio.Categoria.SERVICIO)
+
+        anuncio = Anuncio.objects.get(titulo="Bicicleta usada")
+        self.assertEqual(anuncio.fecha_vencimiento, add_months(hoy, 12))
 
 
 class ReporteAnuncioModelTests(TestCase):

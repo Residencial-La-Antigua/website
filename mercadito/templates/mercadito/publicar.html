@@ -14,28 +14,27 @@
       {{ form.categoria }}
       {{ form.categoria.errors }}
     </p>
-    <div data-categoria-fields="articulo">
-      <p>
-        {{ form.titulo.label_tag }}
-        {{ form.titulo }}
-        {{ form.titulo.errors }}
-      </p>
-      <p>
-        {{ form.descripcion.label_tag }}
-        {{ form.descripcion }}
-        {{ form.descripcion.errors }}
-      </p>
-      <p>
-        {{ form.precio.label_tag }}
-        {{ form.precio }}
-        {{ form.precio.errors }}
-      </p>
-      <p>
-        {{ form.fotos.label_tag }}
-        {{ form.fotos }}
-        {{ form.fotos.errors }}
-      </p>
-    </div>
+    {# Shared by every category so far (Artículo, Servicio); Evento (MV3-e) needs its own data-categoria-fields block, toggled by static/js/mercadito.js. #}
+    <p>
+      {{ form.titulo.label_tag }}
+      {{ form.titulo }}
+      {{ form.titulo.errors }}
+    </p>
+    <p>
+      {{ form.descripcion.label_tag }}
+      {{ form.descripcion }}
+      {{ form.descripcion.errors }}
+    </p>
+    <p>
+      {{ form.precio.label_tag }}
+      {{ form.precio }}
+      {{ form.precio.errors }}
+    </p>
+    <p>
+      {{ form.fotos.label_tag }}
+      {{ form.fotos }}
+      {{ form.fotos.errors }}
+    </p>
     <button type="submit" class="btn">Publicar</button>
   </form>
 </article>

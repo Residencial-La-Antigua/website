@@ -45,18 +45,24 @@ class AnuncioForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Only Artículo is wired up so far (MV3-c): Servicio (MV3-d) and
-        # Evento (MV3-e) each add their own choice and field group when
-        # they land, instead of this form offering categories whose fields
-        # don't exist yet.
+        # Artículo (MV3-c) and Servicio (MV3-d) share this same field set
+        # (only whether a foto is required differs — see clean_fotos).
+        # Evento (MV3-e) is the one that needs its own field group, added
+        # when it lands, since it has genuinely different fields
+        # (fecha/hora/lugar del evento).
         self.fields["categoria"].choices = [
-            (Anuncio.Categoria.ARTICULO, Anuncio.Categoria.ARTICULO.label)
+            (Anuncio.Categoria.ARTICULO, Anuncio.Categoria.ARTICULO.label),
+            (Anuncio.Categoria.SERVICIO, Anuncio.Categoria.SERVICIO.label),
         ]
         self.initial.setdefault("categoria", Anuncio.Categoria.ARTICULO)
 
     def clean_fotos(self):
         fotos = self.cleaned_data.get("fotos") or []
-        if not fotos:
+        # Only Artículo requires at least one foto (MV3-c); Servicio's are
+        # optional (MV3-d).
+        if not fotos and self.cleaned_data.get("categoria") == (
+            Anuncio.Categoria.ARTICULO
+        ):
             raise ValidationError(
                 "Agregá al menos una foto.", code="fotos_requeridas"
             )

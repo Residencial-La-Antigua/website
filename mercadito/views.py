@@ -50,12 +50,22 @@ class FotoAnuncioImageView(AlphaGatedMixin, LoginRequiredMixin, View):
         return FileResponse(foto.imagen.open("rb"))
 
 
+#: Months until fecha_vencimiento, by categoria (MV3-c, MV3-d). Evento
+#: (MV3-e) doesn't fit this pattern at all — it has no periodic
+#: re-verification, and stays visible until the event's own date instead —
+#: so it's handled as its own branch in form_valid, not added here.
+MESES_VENCIMIENTO_POR_CATEGORIA = {
+    Anuncio.Categoria.ARTICULO: 3,
+    Anuncio.Categoria.SERVICIO: 12,
+}
+
+
 class PublicarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, FormView):
-    """Publish form for a new Anuncio. Only the Artículo category is wired
-    up so far (MV3-c, see AnuncioForm); Servicio (MV3-d) and Evento
-    (MV3-e) each extend the form and this view's branching when they
-    land. Redirects back to itself: there's no listing/detail page to
-    send someone to yet (MV2-b, MV4-a)."""
+    """Publish form for a new Anuncio. Artículo (MV3-c) and Servicio
+    (MV3-d) are wired up so far, sharing AnuncioForm's field set; Evento
+    (MV3-e) will need its own field group when it lands. Redirects back to
+    itself: there's no listing/detail page to send someone to yet (MV2-b,
+    MV4-a)."""
 
     template_name = "mercadito/publicar.html"
     form_class = AnuncioForm
@@ -63,14 +73,17 @@ class PublicarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, FormView):
 
     def form_valid(self, form):
         hoy = timezone.now().date()
+        categoria = form.cleaned_data["categoria"]
         anuncio = Anuncio.objects.create(
             proveedor=self.request.user,
-            categoria=form.cleaned_data["categoria"],
+            categoria=categoria,
             titulo=form.cleaned_data["titulo"],
             descripcion=form.cleaned_data["descripcion"],
             precio=form.cleaned_data["precio"],
             fecha_verificacion=hoy,
-            fecha_vencimiento=add_months(hoy, 3),
+            fecha_vencimiento=add_months(
+                hoy, MESES_VENCIMIENTO_POR_CATEGORIA[categoria]
+            ),
         )
         for foto in form.cleaned_data["fotos"]:
             FotoAnuncio.objects.create(anuncio=anuncio, imagen=foto)
