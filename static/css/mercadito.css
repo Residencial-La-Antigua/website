@@ -1,0 +1,65 @@
+/* Shared styles for the Mercadito de Vecinos section */
+
+.anuncio-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.anuncio-card__foto {
+  aspect-ratio: 4 / 3;
+  background-color: var(--color-primary-pale);
+}
+
+.anuncio-card__foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.anuncio-card__foto-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.anuncio-card__body {
+  padding: 1.25rem;
+}
+
+.anuncio-card__titulo {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.anuncio-card__precio {
+  margin: 0 0 0.5rem;
+  font-weight: 600;
+  color: var(--color-primary-dark);
+}
+
+.anuncio-card__descripcion {
+  margin: 0 0 0.75rem;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  /* Clips to 3 lines regardless of how long the description is (MV1-a),
+     so cards stay a consistent height in a listing grid. */
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.anuncio-card__proveedor {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}

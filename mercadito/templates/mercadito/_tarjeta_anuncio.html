@@ -1,0 +1,22 @@
+{% with foto=anuncio.foto_portada %}
+<article class="anuncio-card">
+  <div class="anuncio-card__foto">
+    {% if foto %}
+      <img
+        src="{% url 'foto-anuncio-imagen' anuncio.id foto.id %}"
+        alt="{{ anuncio.titulo }}"
+      />
+    {% else %}
+      <div class="anuncio-card__foto-placeholder">Sin foto</div>
+    {% endif %}
+  </div>
+  <div class="anuncio-card__body">
+    <h3 class="anuncio-card__titulo">{{ anuncio.titulo }}</h3>
+    {% if anuncio.precio %}
+      <p class="anuncio-card__precio">{{ anuncio.precio }}</p>
+    {% endif %}
+    <p class="anuncio-card__descripcion">{{ anuncio.descripcion }}</p>
+    <p class="anuncio-card__proveedor">{{ anuncio.proveedor.get_full_name }}</p>
+  </div>
+</article>
+{% endwith %}

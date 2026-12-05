@@ -8,6 +8,7 @@ from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
+from django.template.loader import render_to_string
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -38,14 +39,16 @@ _STORAGES_WITHOUT_MANIFEST = {
 }
 
 
-def create_user(username):
-    return User.objects.create_user(
-        username=username,
-        password="clave-segura-123",
-        street="Jade",
-        house_number="1",
-        is_active=True,
-    )
+def create_user(username, **overrides):
+    fields = {
+        "username": username,
+        "password": "clave-segura-123",
+        "street": "Jade",
+        "house_number": "1",
+        "is_active": True,
+        **overrides,
+    }
+    return User.objects.create_user(**fields)
 
 
 def create_anuncio(proveedor, **overrides):
@@ -763,3 +766,79 @@ class AnunciosStorageBackendTests(TestCase):
 
         self.assertIsNone(backend["OPTIONS"]["default_acl"])
         self.assertFalse(backend["OPTIONS"]["querystring_auth"])
+
+
+class TarjetaAnuncioTemplateTests(TempMediaRootTestCase):
+    """mercadito/_tarjeta_anuncio.html (MV1-a) has no view of its own yet —
+    it's a reusable {% include %} that MV2-b and friends will render inside
+    a listing page — so it's exercised directly through render_to_string
+    instead of a client.get()."""
+
+    def _render(self, anuncio):
+        return render_to_string(
+            "mercadito/_tarjeta_anuncio.html", {"anuncio": anuncio}
+        )
+
+    def setUp(self):
+        self.proveedor = create_user(
+            "vecino", first_name="Ana", last_name="Pérez"
+        )
+
+    def test_shows_titulo_precio_descripcion_and_proveedor(self):
+        anuncio = create_anuncio(
+            self.proveedor,
+            titulo="Bicicleta usada",
+            descripcion="Bicicleta en buen estado, poco uso",
+            precio="₡50,000",
+        )
+
+        html = self._render(anuncio)
+
+        self.assertIn("Bicicleta usada", html)
+        self.assertIn("₡50,000", html)
+        self.assertIn("Bicicleta en buen estado, poco uso", html)
+        self.assertIn("Ana Pérez", html)
+
+    def test_omits_precio_block_when_anuncio_has_no_precio(self):
+        anuncio = create_anuncio(self.proveedor, precio="")
+
+        html = self._render(anuncio)
+
+        self.assertNotIn("anuncio-card__precio", html)
+
+    def test_never_shows_the_address_even_when_incluir_direccion(self):
+        anuncio = create_anuncio(
+            self.proveedor,
+            incluir_direccion=True,
+            calle="Jade",
+            numero_casa="42",
+        )
+
+        html = self._render(anuncio)
+
+        self.assertNotIn("Jade", html)
+        self.assertNotIn("42", html)
+
+    def test_shows_a_placeholder_when_the_anuncio_has_no_fotos(self):
+        anuncio = create_anuncio(self.proveedor)
+
+        html = self._render(anuncio)
+
+        self.assertIn("anuncio-card__foto-placeholder", html)
+        self.assertNotIn("<img", html)
+
+    def test_shows_the_first_uploaded_foto_as_the_cover_photo(self):
+        anuncio = create_anuncio(self.proveedor)
+        primera = FotoAnuncio.objects.create(
+            anuncio=anuncio, imagen=one_pixel_png(), orden=0
+        )
+        FotoAnuncio.objects.create(
+            anuncio=anuncio, imagen=one_pixel_png(), orden=1
+        )
+
+        html = self._render(anuncio)
+
+        self.assertIn(
+            reverse("foto-anuncio-imagen", args=[anuncio.id, primera.id]),
+            html,
+        )
