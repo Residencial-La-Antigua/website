@@ -2,9 +2,14 @@ from typing import ClassVar
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
+from .dates import add_months
 from .models import Anuncio, FotoAnuncio
 from .validators import validate_foto_anuncio_format, validate_foto_anuncio_size
+
+#: How far into the future an Evento's fecha_evento may be set (MV3-e).
+EVENTO_FECHA_MAX_MESES = 3
 
 
 class MultipleFileInput(forms.ClearableFileInput):
@@ -38,28 +43,44 @@ class AnuncioForm(forms.ModelForm):
 
     class Meta:
         model = Anuncio
-        fields = ("categoria", "titulo", "descripcion", "precio")
+        fields = (
+            "categoria",
+            "titulo",
+            "descripcion",
+            "precio",
+            "fecha_evento",
+            "hora_evento",
+            "lugar_evento",
+        )
+        labels: ClassVar = {
+            # Generic enough to cover both an item's price and an event's
+            # cost, so it doesn't need to change per category (MV3-e).
+            "precio": "Precio o costo",
+        }
         widgets: ClassVar = {
             "descripcion": forms.Textarea(attrs={"maxlength": 200}),
+            "fecha_evento": forms.DateInput(attrs={"type": "date"}),
+            "hora_evento": forms.TimeInput(attrs={"type": "time"}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Artículo (MV3-c) and Servicio (MV3-d) share this same field set
         # (only whether a foto is required differs — see clean_fotos).
-        # Evento (MV3-e) is the one that needs its own field group, added
-        # when it lands, since it has genuinely different fields
-        # (fecha/hora/lugar del evento).
+        # Evento (MV3-e) is the one with its own field group
+        # (fecha/hora/lugar del evento, shown via data-categoria-fields in
+        # the template + static/js/mercadito.js).
         self.fields["categoria"].choices = [
             (Anuncio.Categoria.ARTICULO, Anuncio.Categoria.ARTICULO.label),
             (Anuncio.Categoria.SERVICIO, Anuncio.Categoria.SERVICIO.label),
+            (Anuncio.Categoria.EVENTO, Anuncio.Categoria.EVENTO.label),
         ]
         self.initial.setdefault("categoria", Anuncio.Categoria.ARTICULO)
 
     def clean_fotos(self):
         fotos = self.cleaned_data.get("fotos") or []
-        # Only Artículo requires at least one foto (MV3-c); Servicio's are
-        # optional (MV3-d).
+        # Only Artículo requires at least one foto (MV3-c); Servicio's and
+        # Evento's are optional (MV3-d, MV3-e).
         if not fotos and self.cleaned_data.get("categoria") == (
             Anuncio.Categoria.ARTICULO
         ):
@@ -73,3 +94,38 @@ class AnuncioForm(forms.ModelForm):
                 code="demasiadas_fotos",
             )
         return fotos
+
+    def clean_fecha_evento(self):
+        fecha_evento = self.cleaned_data.get("fecha_evento")
+        if self.cleaned_data.get("categoria") != Anuncio.Categoria.EVENTO:
+            return fecha_evento
+
+        if not fecha_evento:
+            raise ValidationError(
+                "Ingresá la fecha del evento.", code="fecha_evento_requerida"
+            )
+
+        hoy = timezone.now().date()
+        if fecha_evento < hoy:
+            raise ValidationError(
+                "La fecha del evento no puede ser anterior a hoy.",
+                code="fecha_evento_pasada",
+            )
+        if fecha_evento > add_months(hoy, EVENTO_FECHA_MAX_MESES):
+            raise ValidationError(
+                "La fecha del evento no puede ser posterior a "
+                f"{EVENTO_FECHA_MAX_MESES} meses desde hoy.",
+                code="fecha_evento_muy_lejana",
+            )
+        return fecha_evento
+
+    def clean_hora_evento(self):
+        hora_evento = self.cleaned_data.get("hora_evento")
+        if (
+            self.cleaned_data.get("categoria") == Anuncio.Categoria.EVENTO
+            and not hora_evento
+        ):
+            raise ValidationError(
+                "Ingresá la hora del evento.", code="hora_evento_requerida"
+            )
+        return hora_evento

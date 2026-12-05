@@ -1,3 +1,4 @@
+import datetime
 import io
 import tempfile
 
@@ -405,7 +406,7 @@ class PublicarAnuncioViewTests(TempMediaRootTestCase):
         self.assertFalse(Anuncio.objects.exists())
 
     @override_settings(MERCADITO_ALPHA_ENABLED=True)
-    def test_categoria_field_offers_articulo_and_servicio(self):
+    def test_categoria_field_offers_articulo_servicio_and_evento(self):
         self.client.force_login(self.proveedor)
         response = self.client.get(self.url)
         self.assertEqual(
@@ -413,6 +414,7 @@ class PublicarAnuncioViewTests(TempMediaRootTestCase):
             [
                 (Anuncio.Categoria.ARTICULO, Anuncio.Categoria.ARTICULO.label),
                 (Anuncio.Categoria.SERVICIO, Anuncio.Categoria.SERVICIO.label),
+                (Anuncio.Categoria.EVENTO, Anuncio.Categoria.EVENTO.label),
             ],
         )
 
@@ -443,6 +445,95 @@ class PublicarAnuncioViewTests(TempMediaRootTestCase):
 
         anuncio = Anuncio.objects.get(titulo="Bicicleta usada")
         self.assertEqual(anuncio.fecha_vencimiento, add_months(hoy, 12))
+
+    def _post_evento(self, **overrides):
+        hoy = timezone.now().date()
+        data = {
+            "categoria": Anuncio.Categoria.EVENTO,
+            "fecha_evento": (hoy + datetime.timedelta(days=7)).isoformat(),
+            "hora_evento": "14:30",
+            "lugar_evento": "Casa comunal",
+            "fotos": [],
+            **overrides,
+        }
+        return self._post(**data)
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_evento_does_not_require_fotos(self):
+        response = self._post_evento()
+        anuncio = Anuncio.objects.get(titulo="Bicicleta usada")
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertEqual(anuncio.categoria, Anuncio.Categoria.EVENTO)
+        self.assertEqual(anuncio.fotos.count(), 0)
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_evento_saves_fecha_hora_y_lugar(self):
+        hoy = timezone.now().date()
+        self._post_evento()
+
+        anuncio = Anuncio.objects.get(titulo="Bicicleta usada")
+        self.assertEqual(anuncio.fecha_evento, hoy + datetime.timedelta(days=7))
+        self.assertEqual(anuncio.hora_evento, datetime.time(14, 30))
+        self.assertEqual(anuncio.lugar_evento, "Casa comunal")
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_evento_fecha_vencimiento_equals_fecha_evento(self):
+        self._post_evento()
+        anuncio = Anuncio.objects.get(titulo="Bicicleta usada")
+        self.assertEqual(anuncio.fecha_vencimiento, anuncio.fecha_evento)
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_evento_requires_fecha(self):
+        response = self._post_evento(fecha_evento="")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Anuncio.objects.exists())
+        self.assertContains(response, "Ingresá la fecha del evento.")
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_evento_requires_hora(self):
+        response = self._post_evento(hora_evento="")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Anuncio.objects.exists())
+        self.assertContains(response, "Ingresá la hora del evento.")
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_evento_rejects_fecha_before_today(self):
+        ayer = timezone.now().date() - datetime.timedelta(days=1)
+        response = self._post_evento(fecha_evento=ayer.isoformat())
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Anuncio.objects.exists())
+        self.assertContains(
+            response, "La fecha del evento no puede ser anterior a hoy."
+        )
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_evento_rejects_fecha_more_than_3_months_out(self):
+        hoy = timezone.now().date()
+        demasiado_lejos = add_months(hoy, 3) + datetime.timedelta(days=1)
+        response = self._post_evento(fecha_evento=demasiado_lejos.isoformat())
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Anuncio.objects.exists())
+        self.assertContains(response, "no puede ser posterior a 3 meses")
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_evento_accepts_fecha_exactly_3_months_out(self):
+        hoy = timezone.now().date()
+        limite = add_months(hoy, 3)
+        response = self._post_evento(fecha_evento=limite.isoformat())
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        anuncio = Anuncio.objects.get(titulo="Bicicleta usada")
+        self.assertEqual(anuncio.fecha_evento, limite)
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_evento_still_rejects_more_than_max_fotos(self):
+        fotos = [
+            one_pixel_png()
+            for _ in range(FotoAnuncio.MAX_FOTOS_POR_ANUNCIO + 1)
+        ]
+        response = self._post_evento(fotos=fotos)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Anuncio.objects.exists())
+        self.assertContains(response, "como máximo")
 
 
 class ReporteAnuncioModelTests(TestCase):

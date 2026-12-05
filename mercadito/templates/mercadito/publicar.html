@@ -14,7 +14,7 @@
       {{ form.categoria }}
       {{ form.categoria.errors }}
     </p>
-    {# Shared by every category so far (Artículo, Servicio); Evento (MV3-e) needs its own data-categoria-fields block, toggled by static/js/mercadito.js. #}
+    {# Shared by every category (Artículo, Servicio, Evento). #}
     <p>
       {{ form.titulo.label_tag }}
       {{ form.titulo }}
@@ -30,6 +30,24 @@
       {{ form.precio }}
       {{ form.precio.errors }}
     </p>
+    {# Evento-only fields (MV3-e), toggled by static/js/mercadito.js. #}
+    <div data-categoria-fields="evento">
+      <p>
+        {{ form.fecha_evento.label_tag }}
+        {{ form.fecha_evento }}
+        {{ form.fecha_evento.errors }}
+      </p>
+      <p>
+        {{ form.hora_evento.label_tag }}
+        {{ form.hora_evento }}
+        {{ form.hora_evento.errors }}
+      </p>
+      <p>
+        {{ form.lugar_evento.label_tag }}
+        {{ form.lugar_evento }}
+        {{ form.lugar_evento.errors }}
+      </p>
+    </div>
     <p>
       {{ form.fotos.label_tag }}
       {{ form.fotos }}
