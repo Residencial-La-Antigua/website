@@ -5,6 +5,8 @@ from django.db import models
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 
+from config.choices import STREET_CHOICES
+
 from .images import resize_foto_anuncio
 from .validators import (
     validate_foto_anuncio_format,
@@ -57,7 +59,9 @@ class Anuncio(models.Model):
         default=Estado.PUBLICADO,
     )
     incluir_direccion = models.BooleanField("incluir dirección", default=False)
-    calle = models.CharField("calle", max_length=20, blank=True)
+    calle = models.CharField(
+        "calle", max_length=20, choices=STREET_CHOICES, blank=True
+    )
     numero_casa = models.CharField("número de casa", max_length=20, blank=True)
     fecha_evento = models.DateField("fecha del evento", null=True, blank=True)
     hora_evento = models.TimeField("hora del evento", null=True, blank=True)

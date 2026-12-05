@@ -41,7 +41,7 @@ def create_user(username):
     return User.objects.create_user(
         username=username,
         password="clave-segura-123",
-        street="Calle Principal",
+        street="Jade",
         house_number="1",
         is_active=True,
     )
@@ -562,12 +562,12 @@ class PublicarAnuncioViewTests(TempMediaRootTestCase):
     @override_settings(MERCADITO_ALPHA_ENABLED=True)
     def test_incluir_direccion_checked_saves_address(self):
         response = self._post(
-            incluir_direccion=True, calle="Calle Jade", numero_casa="42"
+            incluir_direccion=True, calle="Jade", numero_casa="42"
         )
         self.assertRedirects(response, self.url, fetch_redirect_response=False)
         anuncio = Anuncio.objects.get(titulo="Bicicleta usada")
         self.assertTrue(anuncio.incluir_direccion)
-        self.assertEqual(anuncio.calle, "Calle Jade")
+        self.assertEqual(anuncio.calle, "Jade")
         self.assertEqual(anuncio.numero_casa, "42")
 
     @override_settings(MERCADITO_ALPHA_ENABLED=True)
@@ -576,12 +576,22 @@ class PublicarAnuncioViewTests(TempMediaRootTestCase):
         # a real browser submission; calle/numero_casa are still sent
         # (e.g. a stale value in the DOM) to confirm the server ignores
         # them regardless, not just the browser hiding the fields.
-        response = self._post(calle="Calle Jade", numero_casa="42")
+        response = self._post(calle="Jade", numero_casa="42")
         self.assertRedirects(response, self.url, fetch_redirect_response=False)
         anuncio = Anuncio.objects.get(titulo="Bicicleta usada")
         self.assertFalse(anuncio.incluir_direccion)
         self.assertEqual(anuncio.calle, "")
         self.assertEqual(anuncio.numero_casa, "")
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_calle_rejects_a_street_not_in_street_choices(self):
+        response = self._post(
+            incluir_direccion=True,
+            calle="Calle Principal",
+            numero_casa="42",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Anuncio.objects.exists())
 
 
 class ReporteAnuncioModelTests(TestCase):

@@ -2,6 +2,8 @@ from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.db import models
 
+from config.choices import STREET_CHOICES
+
 
 class UserManager(DjangoUserManager):
     def create_superuser(
@@ -15,16 +17,6 @@ class UserManager(DjangoUserManager):
 
 class User(AbstractUser):
     """Neighbor account. Inactive by default until an admin approves it."""
-
-    STREET_CHOICES = (
-        ("", "Selecciona tu calle"),
-        ("Amatista", "Amatista"),
-        ("Esmeralda", "Esmeralda"),
-        ("Jade", "Jade"),
-        ("Rubí", "Rubí"),
-        ("Topacio", "Topacio"),
-        ("Zafiro", "Zafiro"),
-    )
 
     is_active = models.BooleanField(
         default=False,
