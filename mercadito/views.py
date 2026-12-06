@@ -168,9 +168,12 @@ class DetalleAnuncioView(AlphaGatedMixin, LoginRequiredMixin, DetailView):
     A non-published anuncio (expired, archived, hidden by reports) 404s for
     anyone except its own proveedor or staff — same "don't leak existence"
     rationale as AlphaGatedMixin, just keyed on the anuncio instead of the
-    whole alpha. Contacting the proveedor (MV4-b) and the address (MV4-c)
-    are earlier tickets; reporting (MV4-d) is this one; the owner-only
-    actions (MV4-e/f) are later tickets."""
+    whole alpha. Contacting the proveedor (MV4-b), the address (MV4-c),
+    reporting (MV4-d, for anyone else's anuncio) and the owner-only
+    Editar/Archivar actions (MV4-e, reusing EditarAnuncioView/
+    ArchivarAnuncioView directly rather than any new logic here) are all
+    earlier tickets now; assembling actions by ownership more broadly
+    (MV4-f) is the one ticket in this epic still left."""
 
     model = Anuncio
     template_name = "mercadito/detalle.html"

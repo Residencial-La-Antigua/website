@@ -359,7 +359,15 @@ span.page-btn[aria-disabled='true'] {
 }
 
 .detalle-anuncio__acciones {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  flex-wrap: wrap;
   margin-top: 1.75rem;
+}
+
+.detalle-anuncio__acciones form {
+  display: contents;
 }
 
 .btn-report {

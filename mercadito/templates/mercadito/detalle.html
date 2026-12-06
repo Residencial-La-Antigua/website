@@ -95,6 +95,16 @@
         >{% if ya_reportado %}Revertir reporte{% else %}Reportar este anuncio{% endif %}</button>
       </form>
     </div>
+  {% else %}
+    <div class="detalle-anuncio__acciones">
+      <a class="btn-primary" href="{% url 'mercadito-editar' anuncio.id %}">Editar</a>
+      {% if anuncio.estado == "publicado" or anuncio.estado == "vencido" %}
+        <form method="post" action="{% url 'mercadito-archivar' anuncio.id %}">
+          {% csrf_token %}
+          <button type="button" class="btn-danger archivar-btn">Archivar</button>
+        </form>
+      {% endif %}
+    </div>
   {% endif %}
 </div>
 {% endblock %}

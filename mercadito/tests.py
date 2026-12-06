@@ -1073,6 +1073,62 @@ class DetalleAnuncioViewTests(TempMediaRootTestCase):
         self.assertContains(response, "Revertir reporte")
         self.assertNotContains(response, "Reportar este anuncio")
 
+    def test_hides_editar_and_archivar_for_an_anuncio_ajeno(self):
+        otro_vecino = create_user("otro_vecino")
+        self.client.force_login(otro_vecino)
+
+        response = self.client.get(self.url)
+
+        self.assertNotContains(
+            response, reverse("mercadito-editar", args=[self.anuncio.pk])
+        )
+        self.assertNotContains(response, "archivar-btn")
+
+    def test_shows_editar_and_archivar_for_a_publicado_own_anuncio(self):
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(
+            response, reverse("mercadito-editar", args=[self.anuncio.pk])
+        )
+        self.assertContains(response, "archivar-btn")
+
+    def test_shows_editar_without_archivar_for_an_oculto_reportes_own_anuncio(
+        self,
+    ):
+        self.anuncio.estado = Anuncio.Estado.OCULTO_REPORTES
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(
+            response, reverse("mercadito-editar", args=[self.anuncio.pk])
+        )
+        self.assertNotContains(response, "archivar-btn")
+
+    def test_shows_editar_without_archivar_for_an_archivado_own_anuncio(self):
+        self.anuncio.estado = Anuncio.Estado.ARCHIVADO
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(
+            response, reverse("mercadito-editar", args=[self.anuncio.pk])
+        )
+        self.assertNotContains(response, "archivar-btn")
+
+    def test_shows_archivar_for_a_vencido_own_anuncio(self):
+        self.anuncio.estado = Anuncio.Estado.VENCIDO
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "archivar-btn")
+
 
 @override_settings(STORAGES=_STORAGES_WITHOUT_MANIFEST)
 class ReportarAnuncioViewTests(TempMediaRootTestCase):
