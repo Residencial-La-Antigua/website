@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.views import View
-from django.views.generic import FormView, TemplateView
+from django.views.generic import FormView, ListView
 
 from .dates import add_months
 from .forms import AnuncioForm
@@ -30,11 +30,25 @@ class AlphaGatedMixin:
         return response
 
 
-class AlphaPlaceholderView(AlphaGatedMixin, LoginRequiredMixin, TemplateView):
-    """Landing point for the Mercadito de Vecinos alpha, only reachable via
-    the coded URL in config/urls.py."""
+class ListadoArticulosView(AlphaGatedMixin, LoginRequiredMixin, ListView):
+    """Home page of Mercadito de Vecinos (MV2-b): published, still-valid
+    Artículos as cards (MV1-a/b/c). Only reachable via the coded URL in
+    config/urls.py while the alpha isn't linked from the nav (#89).
 
-    template_name = "mercadito/alpha_placeholder.html"
+    Servicios/Eventos, category tabs and the empty-state message are later
+    tickets (MV2-c, MV2-d) — for now this always shows Artículos only."""
+
+    template_name = "mercadito/listado.html"
+    context_object_name = "anuncios"
+    paginate_by = 12
+
+    def get_queryset(self):
+        hoy = timezone.now().date()
+        return Anuncio.objects.filter(
+            categoria=Anuncio.Categoria.ARTICULO,
+            estado=Anuncio.Estado.PUBLICADO,
+            fecha_vencimiento__gte=hoy,
+        ).order_by("-fecha_verificacion")
 
 
 class FotoAnuncioImageView(AlphaGatedMixin, LoginRequiredMixin, View):

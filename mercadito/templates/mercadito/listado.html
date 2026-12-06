@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Mercadito de Vecinos{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/mercadito.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="wrap mercadito-listado">
+  <div class="mercadito-listado__header">
+    <h1>Mercadito de Vecinos</h1>
+    <a class="btn" href="{% url 'mercadito-publicar' %}">Publicar anuncio</a>
+  </div>
+
+  <div class="anuncio-grid">
+    {% for anuncio in anuncios %}
+      {% include "mercadito/_tarjeta_anuncio.html" %}
+    {% endfor %}
+  </div>
+
+  {% if is_paginated %}
+    <nav class="pagination" aria-label="Paginación">
+      {% if page_obj.has_previous %}
+        <a class="page-btn" href="?page={{ page_obj.previous_page_number }}">‹ Anterior</a>
+      {% else %}
+        <span class="page-btn" aria-disabled="true">‹ Anterior</span>
+      {% endif %}
+      <span class="page-info">Página {{ page_obj.number }} de {{ paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a class="page-btn" href="?page={{ page_obj.next_page_number }}">Siguiente ›</a>
+      {% else %}
+        <span class="page-btn" aria-disabled="true">Siguiente ›</span>
+      {% endif %}
+    </nav>
+  {% endif %}
+</div>
+{% endblock %}

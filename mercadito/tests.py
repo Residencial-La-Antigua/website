@@ -58,6 +58,9 @@ def create_anuncio(proveedor, **overrides):
         "titulo": "Bicicleta usada",
         "descripcion": "Bicicleta en buen estado, poco uso",
         "fecha_verificacion": timezone.now().date(),
+        # Defaults to still-valid (MV2-b's listing filters on this); tests
+        # of expiry (e.g. ListadoArticulosRenderTests) override it directly.
+        "fecha_vencimiento": timezone.now().date() + datetime.timedelta(90),
         **overrides,
     }
     return Anuncio.objects.create(**fields)
@@ -105,9 +108,9 @@ class TempMediaRootTestCase(TestCase):
         super().tearDownClass()
 
 
-class AlphaPlaceholderViewTests(TestCase):
+class ListadoArticulosViewTests(TestCase):
     def setUp(self):
-        self.url = reverse("mercadito-alpha")
+        self.url = reverse("mercadito-listado")
 
     @override_settings(MERCADITO_ALPHA_ENABLED=False)
     def test_disabled_returns_404_for_anonymous_user(self):
@@ -134,13 +137,112 @@ class AlphaPlaceholderViewTests(TestCase):
 @override_settings(
     MERCADITO_ALPHA_ENABLED=True, STORAGES=_STORAGES_WITHOUT_MANIFEST
 )
-class AlphaPlaceholderRenderTests(TestCase):
+class ListadoArticulosRenderTests(TestCase):
+    """mercadito/listado.html (MV2-b) renders through {% extends "base.html" %},
+    hence _STORAGES_WITHOUT_MANIFEST (see its own comment above)."""
+
+    def setUp(self):
+        self.url = reverse("mercadito-listado")
+        self.proveedor = create_user("vecino")
+        self.client.force_login(self.proveedor)
+
     def test_enabled_renders_for_logged_in_user_with_noindex_header(self):
-        user = create_user("vecino")
-        self.client.force_login(user)
-        response = self.client.get(reverse("mercadito-alpha"))
+        response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["X-Robots-Tag"], "noindex, nofollow")
+
+    def test_only_lists_articulos(self):
+        create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.ARTICULO,
+            titulo="Bicicleta usada",
+        )
+        create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.SERVICIO,
+            titulo="Jardineria a domicilio",
+        )
+        create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.EVENTO,
+            titulo="Bazar navideno",
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "Bicicleta usada")
+        self.assertNotContains(response, "Jardineria a domicilio")
+        self.assertNotContains(response, "Bazar navideno")
+
+    def test_only_lists_anuncios_publicados(self):
+        create_anuncio(self.proveedor, titulo="Vigente y publicado")
+        create_anuncio(
+            self.proveedor,
+            titulo="Archivado",
+            estado=Anuncio.Estado.ARCHIVADO,
+        )
+        create_anuncio(
+            self.proveedor,
+            titulo="Oculto por reportes",
+            estado=Anuncio.Estado.OCULTO_REPORTES,
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "Vigente y publicado")
+        self.assertNotContains(response, "Archivado")
+        self.assertNotContains(response, "Oculto por reportes")
+
+    def test_only_lists_anuncios_vigentes_por_fecha(self):
+        hoy = timezone.now().date()
+        create_anuncio(
+            self.proveedor,
+            titulo="Todavia vigente",
+            fecha_vencimiento=hoy,
+        )
+        create_anuncio(
+            self.proveedor,
+            titulo="Ya vencido",
+            fecha_vencimiento=hoy - datetime.timedelta(days=1),
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "Todavia vigente")
+        self.assertNotContains(response, "Ya vencido")
+
+    def test_renders_using_the_anuncio_card(self):
+        create_anuncio(self.proveedor, titulo="Bicicleta usada")
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "anuncio-card")
+        self.assertContains(response, "Bicicleta usada")
+
+    def test_shows_a_link_to_publicar(self):
+        response = self.client.get(self.url)
+
+        self.assertContains(response, reverse("mercadito-publicar"))
+
+    def test_paginates_at_12_per_page(self):
+        for i in range(13):
+            create_anuncio(self.proveedor, titulo=f"Anuncio {i}")
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(len(response.context["anuncios"]), 12)
+        self.assertTrue(response.context["is_paginated"])
+        self.assertContains(response, "Página 1 de 2")
+        self.assertContains(response, "Siguiente")
+
+    def test_does_not_paginate_with_12_or_fewer(self):
+        for i in range(12):
+            create_anuncio(self.proveedor, titulo=f"Anuncio {i}")
+
+        response = self.client.get(self.url)
+
+        self.assertFalse(response.context["is_paginated"])
+        self.assertNotContains(response, "pagination")
 
 
 class AnuncioModelTests(TestCase):

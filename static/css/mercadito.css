@@ -1,6 +1,7 @@
 /* Shared styles for the Mercadito de Vecinos section */
 
 .anuncio-card {
+  width: 300px;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -89,4 +90,62 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: 0.85rem;
+}
+
+/* ---------- Listado (MV2-b) ---------- */
+
+.mercadito-listado__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-top: 2.5rem;
+  padding-bottom: 1.5rem;
+}
+
+.mercadito-listado__header h1 {
+  margin: 0;
+}
+
+.anuncio-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.75rem;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  margin-top: 2.5rem;
+}
+
+.page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0.45rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+}
+
+a.page-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary-dark);
+}
+
+span.page-btn[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+.page-info {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
 }
