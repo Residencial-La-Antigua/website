@@ -346,19 +346,19 @@ class ListadoAnunciosRenderTests(TestCase):
 
         self.assertContains(response, reverse("mercadito-publicar"))
 
-    def test_paginates_at_12_per_page(self):
-        for i in range(13):
+    def test_paginates_at_items_por_pagina_per_page(self):
+        for i in range(21):
             create_anuncio(self.proveedor, titulo=f"Anuncio {i}")
 
         response = self.client.get(self.url)
 
-        self.assertEqual(len(response.context["anuncios"]), 12)
+        self.assertEqual(len(response.context["anuncios"]), 20)
         self.assertTrue(response.context["is_paginated"])
         self.assertContains(response, "Página 1 de 2")
         self.assertContains(response, "Siguiente")
 
-    def test_does_not_paginate_with_12_or_fewer(self):
-        for i in range(12):
+    def test_does_not_paginate_with_items_por_pagina_or_fewer(self):
+        for i in range(20):
             create_anuncio(self.proveedor, titulo=f"Anuncio {i}")
 
         response = self.client.get(self.url)
@@ -366,8 +366,18 @@ class ListadoAnunciosRenderTests(TestCase):
         self.assertFalse(response.context["is_paginated"])
         self.assertNotContains(response, "pagination")
 
+    @override_settings(ITEMS_POR_PAGINA=2)
+    def test_items_por_pagina_is_configurable_via_settings(self):
+        for i in range(3):
+            create_anuncio(self.proveedor, titulo=f"Anuncio {i}")
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(len(response.context["anuncios"]), 2)
+
+    @override_settings(ITEMS_POR_PAGINA=2)
     def test_pagination_links_preserve_the_active_categoria(self):
-        for i in range(13):
+        for i in range(3):
             create_anuncio(
                 self.proveedor,
                 categoria=Anuncio.Categoria.SERVICIO,

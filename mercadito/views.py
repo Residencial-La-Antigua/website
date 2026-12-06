@@ -41,10 +41,11 @@ CATEGORIA_TABS = (
 
 
 class ListadoAnunciosView(AlphaGatedMixin, LoginRequiredMixin, ListView):
-    """Home page of Mercadito de Vecinos (MV2-b/c/d): published, still-valid
-    anuncios as cards (MV1-a/b/c), filterable by category tab via
-    ?categoria=. Only reachable via the coded URL in config/urls.py while
-    the alpha isn't linked from the nav (#89).
+    """Home page of Mercadito de Vecinos (MV2-b/c/d/e): published,
+    still-valid anuncios as cards (MV1-a/b/c), filterable by category tab
+    via ?categoria= and paginated (settings.ITEMS_POR_PAGINA per page).
+    Only reachable via the coded URL in config/urls.py while the alpha
+    isn't linked from the nav (#89).
 
     Artículos and Servicios sort newest-first (by fecha_verificacion, same
     as publication order); Eventos sort by soonest fecha_evento first —
@@ -53,7 +54,9 @@ class ListadoAnunciosView(AlphaGatedMixin, LoginRequiredMixin, ListView):
 
     template_name = "mercadito/listado.html"
     context_object_name = "anuncios"
-    paginate_by = 12
+
+    def get_paginate_by(self, queryset):
+        return settings.ITEMS_POR_PAGINA
 
     def get_categoria_activa(self):
         categoria = self.request.GET.get("categoria")
