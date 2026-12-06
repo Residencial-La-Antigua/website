@@ -5,6 +5,7 @@ from .views import (
     FotoAnuncioImageView,
     ListadoAnunciosView,
     PublicarAnuncioView,
+    ReportarAnuncioView,
 )
 
 urlpatterns = [
@@ -18,6 +19,11 @@ urlpatterns = [
         "anuncios/<int:anuncio_id>/fotos/<int:pk>/",
         FotoAnuncioImageView.as_view(),
         name="foto-anuncio-imagen",
+    ),
+    path(
+        "anuncios/<int:pk>/reportar/",
+        ReportarAnuncioView.as_view(),
+        name="mercadito-reportar",
     ),
     path("publicar/", PublicarAnuncioView.as_view(), name="mercadito-publicar"),
 ]

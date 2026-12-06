@@ -70,4 +70,22 @@ document.addEventListener('DOMContentLoaded', function () {
       });
     });
   }
+
+  var reportarBtn = document.getElementById('reportar-btn');
+  var reportarForm = document.getElementById('reportar-form');
+
+  if (reportarBtn && reportarForm) {
+    reportarBtn.addEventListener('click', function () {
+      var yaReportado = reportarBtn.dataset.reportado === 'true';
+      var confirmando = reportarBtn.classList.contains('is-confirming');
+
+      if (yaReportado || confirmando) {
+        reportarForm.submit();
+        return;
+      }
+
+      reportarBtn.classList.add('is-confirming');
+      reportarBtn.textContent = 'Confirmar reporte';
+    });
+  }
 });

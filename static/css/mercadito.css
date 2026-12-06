@@ -351,3 +351,30 @@ span.page-btn[aria-disabled='true'] {
   height: 17px;
   flex-shrink: 0;
 }
+
+.detalle-anuncio__acciones {
+  margin-top: 1.75rem;
+}
+
+.btn-report {
+  display: inline-block;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  padding: 0.6rem 1.25rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  background-color: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.btn-report.is-confirming {
+  border-color: var(--color-error-text);
+  color: var(--color-error-text);
+}
+
+.btn-report.is-reported {
+  border-color: var(--color-secondary);
+  color: var(--color-secondary);
+}

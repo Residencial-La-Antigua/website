@@ -70,6 +70,10 @@ MAX_ANUNCIOS_PUBLICADOS = int(os.environ.get("MAX_ANUNCIOS_PUBLICADOS", "30"))
 # Anuncios per page in the mercadito listing (MV2-e).
 ITEMS_POR_PAGINA = int(os.environ.get("ITEMS_POR_PAGINA", "20"))
 
+# Distinct residents' reports an Anuncio needs before it's automatically
+# hidden (estado=oculto_reportes, MV4-d).
+REPORTES_PARA_OCULTAR = int(os.environ.get("REPORTES_PARA_OCULTAR", "3"))
+
 # Comma-separated list of allowed hostnames, e.g. "example.com,www.example.com".
 # Not needed for local dev: Django allows localhost/127.0.0.1 automatically
 # when DEBUG=True regardless of this setting.

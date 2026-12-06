@@ -828,6 +828,137 @@ class DetalleAnuncioViewTests(TempMediaRootTestCase):
 
         self.assertEqual(response.status_code, 404)
 
+    def test_hides_reportar_button_for_own_anuncio(self):
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, "reportar-btn")
+
+    def test_shows_reportar_button_for_an_anuncio_ajeno(self):
+        otro_vecino = create_user("otro_vecino")
+        self.client.force_login(otro_vecino)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "Reportar este anuncio")
+        self.assertNotContains(response, "Revertir reporte")
+
+    def test_shows_revertir_reporte_when_already_reported(self):
+        otro_vecino = create_user("otro_vecino")
+        ReporteAnuncio.objects.create(anuncio=self.anuncio, usuario=otro_vecino)
+        self.client.force_login(otro_vecino)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "Revertir reporte")
+        self.assertNotContains(response, "Reportar este anuncio")
+
+
+@override_settings(STORAGES=_STORAGES_WITHOUT_MANIFEST)
+class ReportarAnuncioViewTests(TempMediaRootTestCase):
+    def setUp(self):
+        self.proveedor = create_user("vecino")
+        self.anuncio = create_anuncio(self.proveedor)
+        self.otro_vecino = create_user("otro_vecino")
+        self.url = reverse("mercadito-reportar", args=[self.anuncio.pk])
+
+    def test_requires_login(self):
+        response = self.client.post(self.url)
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={self.url}",
+            fetch_redirect_response=False,
+        )
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=False)
+    def test_disabled_returns_404_even_when_logged_in(self):
+        self.client.force_login(self.otro_vecino)
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_reporting_creates_a_reporte_and_redirects_to_detalle(self):
+        self.client.force_login(self.otro_vecino)
+
+        response = self.client.post(self.url)
+
+        self.assertRedirects(
+            response,
+            reverse("mercadito-detalle", args=[self.anuncio.pk]),
+            fetch_redirect_response=False,
+        )
+        self.assertTrue(
+            ReporteAnuncio.objects.filter(
+                anuncio=self.anuncio, usuario=self.otro_vecino
+            ).exists()
+        )
+
+    def test_reporting_again_reverts_the_reporte(self):
+        ReporteAnuncio.objects.create(
+            anuncio=self.anuncio, usuario=self.otro_vecino
+        )
+        self.client.force_login(self.otro_vecino)
+
+        self.client.post(self.url)
+
+        self.assertFalse(
+            ReporteAnuncio.objects.filter(
+                anuncio=self.anuncio, usuario=self.otro_vecino
+            ).exists()
+        )
+
+    def test_cannot_report_own_anuncio(self):
+        self.client.force_login(self.proveedor)
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(ReporteAnuncio.objects.exists())
+
+    @override_settings(REPORTES_PARA_OCULTAR=3)
+    def test_stays_publicado_below_the_threshold(self):
+        # 1 pre-existing + this test's own report = 2, still below 3.
+        ReporteAnuncio.objects.create(
+            anuncio=self.anuncio, usuario=create_user("reportante")
+        )
+        self.client.force_login(self.otro_vecino)
+
+        self.client.post(self.url)
+
+        self.anuncio.refresh_from_db()
+        self.assertEqual(self.anuncio.estado, Anuncio.Estado.PUBLICADO)
+
+    @override_settings(REPORTES_PARA_OCULTAR=3)
+    def test_reaching_the_threshold_hides_the_anuncio(self):
+        for i in range(2):
+            ReporteAnuncio.objects.create(
+                anuncio=self.anuncio, usuario=create_user(f"reportante{i}")
+            )
+        self.client.force_login(self.otro_vecino)
+
+        response = self.client.post(self.url)
+
+        self.anuncio.refresh_from_db()
+        self.assertEqual(self.anuncio.estado, Anuncio.Estado.OCULTO_REPORTES)
+        self.assertRedirects(
+            response,
+            reverse("mercadito-listado"),
+            fetch_redirect_response=False,
+        )
+
+    @override_settings(REPORTES_PARA_OCULTAR=3)
+    def test_hidden_anuncio_no_longer_lists(self):
+        for i in range(2):
+            ReporteAnuncio.objects.create(
+                anuncio=self.anuncio, usuario=create_user(f"reportante{i}")
+            )
+        self.client.force_login(self.otro_vecino)
+        self.client.post(self.url)
+
+        response = self.client.get(reverse("mercadito-listado"))
+
+        self.assertNotContains(response, self.anuncio.titulo)
+
 
 @override_settings(STORAGES=_STORAGES_WITHOUT_MANIFEST)
 class PublicarAnuncioViewTests(TempMediaRootTestCase):

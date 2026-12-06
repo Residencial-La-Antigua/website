@@ -82,6 +82,20 @@
       Calle {{ anuncio.get_calle_display }}, casa #{{ anuncio.numero_casa }}
     </p>
   {% endif %}
+
+  {% if anuncio.proveedor != user %}
+    <div class="detalle-anuncio__acciones">
+      <form method="post" action="{% url 'mercadito-reportar' anuncio.id %}" id="reportar-form">
+        {% csrf_token %}
+        <button
+          type="button"
+          class="btn-report{% if ya_reportado %} is-reported{% endif %}"
+          id="reportar-btn"
+          data-reportado="{{ ya_reportado|yesno:'true,false' }}"
+        >{% if ya_reportado %}Revertir reporte{% else %}Reportar este anuncio{% endif %}</button>
+      </form>
+    </div>
+  {% endif %}
 </div>
 {% endblock %}
 

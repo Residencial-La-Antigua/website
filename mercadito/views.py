@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.http import FileResponse, Http404
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.views import View
@@ -12,7 +12,7 @@ from django.views.generic import DetailView, FormView, ListView
 
 from .dates import add_months
 from .forms import AnuncioForm
-from .models import Anuncio, FotoAnuncio
+from .models import Anuncio, FotoAnuncio, ReporteAnuncio
 
 
 class AlphaGatedMixin:
@@ -99,9 +99,9 @@ class DetalleAnuncioView(AlphaGatedMixin, LoginRequiredMixin, DetailView):
     A non-published anuncio (expired, archived, hidden by reports) 404s for
     anyone except its own proveedor or staff — same "don't leak existence"
     rationale as AlphaGatedMixin, just keyed on the anuncio instead of the
-    whole alpha. Contacting the proveedor (MV4-b), the address (MV4-c),
-    reporting (MV4-d) and the owner-only actions (MV4-e/f) are later
-    tickets."""
+    whole alpha. Contacting the proveedor (MV4-b) and the address (MV4-c)
+    are earlier tickets; reporting (MV4-d) is this one; the owner-only
+    actions (MV4-e/f) are later tickets."""
 
     model = Anuncio
     template_name = "mercadito/detalle.html"
@@ -114,6 +114,13 @@ class DetalleAnuncioView(AlphaGatedMixin, LoginRequiredMixin, DetailView):
         if anuncio.estado != Anuncio.Estado.PUBLICADO and not es_propio_o_staff:
             raise Http404
         return anuncio
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["ya_reportado"] = ReporteAnuncio.objects.filter(
+            anuncio=self.object, usuario=self.request.user
+        ).exists()
+        return context
 
 
 class FotoAnuncioImageView(AlphaGatedMixin, LoginRequiredMixin, View):
@@ -129,6 +136,45 @@ class FotoAnuncioImageView(AlphaGatedMixin, LoginRequiredMixin, View):
     def get(self, request, anuncio_id, pk):
         foto = get_object_or_404(FotoAnuncio, pk=pk, anuncio_id=anuncio_id)
         return FileResponse(foto.imagen.open("rb"))
+
+
+class ReportarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, View):
+    """Toggles the requesting resident's report of an anuncio (MV4-d): a
+    plain form POST (no fetch/JSON — the confirm-before-reporting step is
+    handled client-side in static/js/mercadito.js, which only submits the
+    form once) that redirects back to the detail page, or to the listing
+    if reporting this one just hid it.
+
+    Idempotent per resident via ReporteAnuncio's unique_reporte_por_anuncio_y_usuario
+    constraint: a first POST reports, a second reverts it. Crossing
+    settings.REPORTES_PARA_OCULTAR distinct reports flips the anuncio to
+    oculto_reportes, same as any other non-publicado estado — it then
+    stops appearing in the listing and 404s for anyone but its own
+    proveedor or staff (DetalleAnuncioView.get_object)."""
+
+    def post(self, request, pk):
+        with transaction.atomic():
+            anuncio = get_object_or_404(
+                Anuncio.objects.select_for_update(), pk=pk
+            )
+            if anuncio.proveedor == request.user:
+                raise Http404
+
+            reporte, created = ReporteAnuncio.objects.get_or_create(
+                anuncio=anuncio, usuario=request.user
+            )
+            if created:
+                if anuncio.reportes.count() >= settings.REPORTES_PARA_OCULTAR:
+                    anuncio.estado = Anuncio.Estado.OCULTO_REPORTES
+                    anuncio.save(update_fields=["estado"])
+                messages.success(request, "Reportaste este anuncio.")
+            else:
+                reporte.delete()
+                messages.success(request, "Revertiste tu reporte.")
+
+        if anuncio.estado == Anuncio.Estado.PUBLICADO:
+            return redirect("mercadito-detalle", pk=anuncio.pk)
+        return redirect("mercadito-listado")
 
 
 #: Months until fecha_vencimiento, by categoria (MV3-c, MV3-d). Evento
