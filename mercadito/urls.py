@@ -10,6 +10,7 @@ from .views import (
     PublicarAnuncioView,
     ReactivarAnuncioView,
     ReportarAnuncioView,
+    VerificarAnuncioView,
 )
 
 urlpatterns = [
@@ -48,6 +49,11 @@ urlpatterns = [
         "anuncios/<int:pk>/reactivar/",
         ReactivarAnuncioView.as_view(),
         name="mercadito-reactivar",
+    ),
+    path(
+        "anuncios/<int:pk>/verificar/",
+        VerificarAnuncioView.as_view(),
+        name="mercadito-verificar",
     ),
     path("publicar/", PublicarAnuncioView.as_view(), name="mercadito-publicar"),
 ]

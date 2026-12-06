@@ -589,6 +589,59 @@ class MisAnunciosViewTests(TestCase):
             response, "No se puede reactivar: la fecha del evento ya pasó."
         )
 
+    def test_shows_the_verificacion_banner_for_a_publicado_close_to_vencer(
+        self,
+    ):
+        create_anuncio(
+            self.proveedor,
+            titulo="Bicicleta usada",
+            estado=Anuncio.Estado.PUBLICADO,
+            fecha_vencimiento=timezone.now().date()
+            + datetime.timedelta(settings.DIAS_AVISO_VENCIMIENTO),
+        )
+        response = self.client.get(self.url)
+        self.assertContains(response, "Sigue disponible")
+        self.assertContains(response, "¿Sigue disponible?")
+
+    def test_hides_the_verificacion_banner_when_not_close_to_vencer(self):
+        create_anuncio(
+            self.proveedor,
+            titulo="Bicicleta usada",
+            estado=Anuncio.Estado.PUBLICADO,
+            fecha_vencimiento=timezone.now().date()
+            + datetime.timedelta(settings.DIAS_AVISO_VENCIMIENTO + 1),
+        )
+        response = self.client.get(self.url)
+        self.assertNotContains(response, "Sigue disponible")
+
+    def test_shows_the_simplified_banner_for_a_vencido_within_grace_period(
+        self,
+    ):
+        create_anuncio(
+            self.proveedor,
+            titulo="Anuncio vencido",
+            estado=Anuncio.Estado.VENCIDO,
+            fecha_vencimiento=timezone.now().date() - datetime.timedelta(5),
+        )
+        response = self.client.get(self.url, {"tab": "inactivos"})
+        self.assertContains(
+            response,
+            "Anuncio vencido: confirmá que sigue disponible para reactivarlo.",
+        )
+
+    def test_hides_the_verificacion_banner_for_un_evento(self):
+        create_anuncio(
+            self.proveedor,
+            titulo="Bazar navideno",
+            categoria=Anuncio.Categoria.EVENTO,
+            estado=Anuncio.Estado.PUBLICADO,
+            fecha_vencimiento=timezone.now().date(),
+            fecha_evento=timezone.now().date(),
+            hora_evento=datetime.time(10, 0),
+        )
+        response = self.client.get(self.url)
+        self.assertNotContains(response, "Sigue disponible")
+
 
 class AnuncioModelTests(TestCase):
     def test_default_estado_is_publicado(self):
@@ -671,6 +724,63 @@ class AnuncioModelTests(TestCase):
             hora_evento=datetime.time(10, 0),
         )
         self.assertFalse(anuncio.puede_reactivarse)
+
+    def test_necesita_verificacion_false_for_un_evento(self):
+        anuncio = create_anuncio(
+            create_user("vecino"),
+            categoria=Anuncio.Categoria.EVENTO,
+            estado=Anuncio.Estado.PUBLICADO,
+            fecha_vencimiento=timezone.now().date(),
+        )
+        self.assertFalse(anuncio.necesita_verificacion)
+
+    def test_necesita_verificacion_false_when_not_yet_close_to_vencer(self):
+        anuncio = create_anuncio(
+            create_user("vecino"),
+            estado=Anuncio.Estado.PUBLICADO,
+            fecha_vencimiento=timezone.now().date()
+            + datetime.timedelta(settings.DIAS_AVISO_VENCIMIENTO + 1),
+        )
+        self.assertFalse(anuncio.necesita_verificacion)
+
+    def test_necesita_verificacion_true_within_dias_aviso_vencimiento(self):
+        anuncio = create_anuncio(
+            create_user("vecino"),
+            estado=Anuncio.Estado.PUBLICADO,
+            fecha_vencimiento=timezone.now().date()
+            + datetime.timedelta(settings.DIAS_AVISO_VENCIMIENTO),
+        )
+        self.assertTrue(anuncio.necesita_verificacion)
+
+    def test_necesita_verificacion_true_for_vencido_within_grace_period(self):
+        anuncio = create_anuncio(
+            create_user("vecino"),
+            estado=Anuncio.Estado.VENCIDO,
+            fecha_vencimiento=timezone.now().date()
+            - datetime.timedelta(settings.DIAS_GRACIA_VENCIDO),
+        )
+        self.assertTrue(anuncio.necesita_verificacion)
+
+    def test_necesita_verificacion_false_for_vencido_past_grace_period(self):
+        anuncio = create_anuncio(
+            create_user("vecino"),
+            estado=Anuncio.Estado.VENCIDO,
+            fecha_vencimiento=timezone.now().date()
+            - datetime.timedelta(settings.DIAS_GRACIA_VENCIDO + 1),
+        )
+        self.assertFalse(anuncio.necesita_verificacion)
+
+    def test_necesita_verificacion_false_for_archivado(self):
+        anuncio = create_anuncio(
+            create_user("vecino"), estado=Anuncio.Estado.ARCHIVADO
+        )
+        self.assertFalse(anuncio.necesita_verificacion)
+
+    def test_necesita_verificacion_false_for_oculto_reportes(self):
+        anuncio = create_anuncio(
+            create_user("vecino"), estado=Anuncio.Estado.OCULTO_REPORTES
+        )
+        self.assertFalse(anuncio.necesita_verificacion)
 
 
 class FotoAnuncioModelTests(TempMediaRootTestCase):
@@ -2013,6 +2123,169 @@ class ReactivarAnuncioViewTests(TestCase):
         messages_list = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages_list), 1)
         self.assertEqual(str(messages_list[0]), "Tu anuncio fue reactivado.")
+
+
+@override_settings(MERCADITO_ALPHA_ENABLED=True)
+class VerificarAnuncioViewTests(TestCase):
+    def setUp(self):
+        self.proveedor = create_user("vecino")
+        self.anuncio = create_anuncio(
+            self.proveedor,
+            estado=Anuncio.Estado.PUBLICADO,
+            fecha_vencimiento=timezone.now().date()
+            + datetime.timedelta(settings.DIAS_AVISO_VENCIMIENTO),
+        )
+        self.url = reverse("mercadito-verificar", args=[self.anuncio.pk])
+
+    def test_requires_login(self):
+        response = self.client.post(self.url)
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={self.url}",
+            fetch_redirect_response=False,
+        )
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=False)
+    def test_disabled_returns_404_even_when_logged_in(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_returns_404_for_someone_elses_anuncio(self):
+        otro_vecino = create_user("otro_vecino")
+        self.client.force_login(otro_vecino)
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_returns_404_for_a_nonexistent_anuncio(self):
+        self.client.force_login(self.proveedor)
+        url = reverse("mercadito-verificar", args=[999999])
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_returns_404_when_not_close_to_vencer(self):
+        self.anuncio.fecha_vencimiento = (
+            timezone.now().date()
+            + datetime.timedelta(settings.DIAS_AVISO_VENCIMIENTO + 1)
+        )
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_returns_404_for_un_evento(self):
+        evento = create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.EVENTO,
+            estado=Anuncio.Estado.PUBLICADO,
+            fecha_vencimiento=timezone.now().date(),
+            fecha_evento=timezone.now().date(),
+            hora_evento=datetime.time(10, 0),
+        )
+        url = reverse("mercadito-verificar", args=[evento.pk])
+        self.client.force_login(self.proveedor)
+
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_verifying_a_publicado_articulo_resets_verificacion_y_vencimiento(
+        self,
+    ):
+        hoy = timezone.now().date()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.post(self.url)
+
+        self.anuncio.refresh_from_db()
+        self.assertEqual(self.anuncio.estado, Anuncio.Estado.PUBLICADO)
+        self.assertEqual(self.anuncio.fecha_verificacion, hoy)
+        self.assertEqual(self.anuncio.fecha_vencimiento, add_months(hoy, 3))
+        self.assertRedirects(
+            response,
+            f"{reverse('mercadito-mis-anuncios')}?tab=publicados",
+            fetch_redirect_response=False,
+        )
+
+    def test_verifying_a_publicado_servicio_adds_12_meses(self):
+        servicio = create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.SERVICIO,
+            estado=Anuncio.Estado.PUBLICADO,
+            fecha_vencimiento=timezone.now().date(),
+        )
+        url = reverse("mercadito-verificar", args=[servicio.pk])
+        hoy = timezone.now().date()
+        self.client.force_login(self.proveedor)
+
+        self.client.post(url)
+
+        servicio.refresh_from_db()
+        self.assertEqual(servicio.fecha_vencimiento, add_months(hoy, 12))
+
+    def test_verifying_a_vencido_anuncio_reactivates_it(self):
+        self.anuncio.estado = Anuncio.Estado.VENCIDO
+        self.anuncio.fecha_vencimiento = (
+            timezone.now().date() - datetime.timedelta(5)
+        )
+        self.anuncio.save()
+        hoy = timezone.now().date()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.post(self.url)
+
+        self.anuncio.refresh_from_db()
+        self.assertEqual(self.anuncio.estado, Anuncio.Estado.PUBLICADO)
+        self.assertEqual(self.anuncio.fecha_verificacion, hoy)
+        self.assertEqual(self.anuncio.fecha_vencimiento, add_months(hoy, 3))
+        self.assertRedirects(
+            response,
+            f"{reverse('mercadito-mis-anuncios')}?tab=publicados",
+            fetch_redirect_response=False,
+        )
+
+    def test_does_not_reactivate_past_the_max_anuncios_publicados_limit(self):
+        self.anuncio.estado = Anuncio.Estado.VENCIDO
+        self.anuncio.fecha_vencimiento = (
+            timezone.now().date() - datetime.timedelta(5)
+        )
+        self.anuncio.save()
+        for i in range(30):
+            create_anuncio(self.proveedor, titulo=f"Anuncio {i}")
+        self.client.force_login(self.proveedor)
+
+        response = self.client.post(self.url)
+
+        self.anuncio.refresh_from_db()
+        self.assertEqual(self.anuncio.estado, Anuncio.Estado.VENCIDO)
+        self.assertRedirects(
+            response,
+            f"{reverse('mercadito-mis-anuncios')}?tab=inactivos",
+            fetch_redirect_response=False,
+        )
+
+    def test_shows_success_message_when_still_publicado(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.post(self.url)
+        messages_list = list(get_messages(response.wsgi_request))
+        self.assertEqual(len(messages_list), 1)
+        self.assertIn("Verificamos tu anuncio", str(messages_list[0]))
+
+    def test_shows_success_message_when_reactivating_from_vencido(self):
+        self.anuncio.estado = Anuncio.Estado.VENCIDO
+        self.anuncio.fecha_vencimiento = (
+            timezone.now().date() - datetime.timedelta(5)
+        )
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.post(self.url)
+
+        messages_list = list(get_messages(response.wsgi_request))
+        self.assertEqual(len(messages_list), 1)
+        self.assertIn("volvió a publicarse", str(messages_list[0]))
 
 
 class AnuncioFormLimitTests(TestCase):

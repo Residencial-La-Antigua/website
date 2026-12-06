@@ -121,6 +121,27 @@ class Anuncio(models.Model):
             return self.fecha_evento >= timezone.now().date()
         return True
 
+    @property
+    def necesita_verificacion(self):
+        """Whether "Mis anuncios" should show the "Sigue disponible"
+        banner+button (MV5-d): an Artículo/Servicio either close to its
+        own fecha_vencimiento (still publicado, within
+        settings.DIAS_AVISO_VENCIMIENTO) or already vencido but still
+        within settings.DIAS_GRACIA_VENCIDO of it — past that, MV5-e's
+        vencer_anuncios archives it for good and this stops applying.
+        Eventos never need this: they have no periodic re-verification
+        at all (MV3-e), just their own fecha_evento."""
+        if self.categoria == self.Categoria.EVENTO:
+            return False
+        hoy = timezone.now().date()
+        if self.estado == self.Estado.PUBLICADO:
+            dias_para_vencer = (self.fecha_vencimiento - hoy).days
+            return 0 <= dias_para_vencer <= settings.DIAS_AVISO_VENCIMIENTO
+        if self.estado == self.Estado.VENCIDO:
+            dias_desde_vencido = (hoy - self.fecha_vencimiento).days
+            return dias_desde_vencido <= settings.DIAS_GRACIA_VENCIDO
+        return False
+
 
 class FotoAnuncio(models.Model):
     MAX_FOTOS_POR_ANUNCIO = 3

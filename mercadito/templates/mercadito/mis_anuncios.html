@@ -75,6 +75,20 @@
           </div>
           {% if anuncio.estado == "oculto_reportes" %}
             <div class="mis-banner mis-banner--muted">Oculto temporalmente: un administrador lo revisará.</div>
+          {% elif anuncio.necesita_verificacion %}
+            <div class="mis-banner mis-banner--warning">
+              <span class="mis-banner-text">
+                {% if anuncio.estado == "vencido" %}
+                  Anuncio vencido: confirmá que sigue disponible para reactivarlo.
+                {% else %}
+                  Tu anuncio vence el {{ anuncio.fecha_vencimiento }}. ¿Sigue disponible?
+                {% endif %}
+              </span>
+              <form method="post" action="{% url 'mercadito-verificar' anuncio.id %}">
+                {% csrf_token %}
+                <button type="submit" class="btn-verify">Sigue disponible</button>
+              </form>
+            </div>
           {% endif %}
         </div>
       {% endfor %}

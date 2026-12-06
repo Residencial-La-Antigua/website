@@ -7,6 +7,7 @@ from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.views import View
 from django.views.generic import DetailView, FormView, ListView, UpdateView
 
@@ -109,10 +110,10 @@ class MisAnunciosView(AlphaGatedMixin, LoginRequiredMixin, ListView):
     anuncio id in this URL, so there's nothing for another resident's
     anuncios to leak through.
 
-    Deliberately read-only: Editar (MV5-b), Archivar/Reactivar (MV5-c, a
-    blocker of MV4-e) and the "Sigue disponible" verification banner
-    (MV5-d) are later tickets — this one is just the listing, its tabs,
-    and the oculto_reportes notice."""
+    Rows get Editar (MV5-b), Archivar/Reactivar (MV5-c) and the "Sigue
+    disponible" verification banner (MV5-d,
+    Anuncio.necesita_verificacion) — this view itself started read-only
+    (MV5-a) and grew those as each ticket landed."""
 
     template_name = "mercadito/mis_anuncios.html"
     context_object_name = "anuncios"
@@ -467,4 +468,78 @@ class ReactivarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, View):
             )
 
         messages.success(request, "Tu anuncio fue reactivado.")
+        return redirect(f"{reverse('mercadito-mis-anuncios')}?tab=publicados")
+
+
+class VerificarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, View):
+    """ "Sigue disponible" (MV5-d): resets fecha_verificacion/
+    fecha_vencimiento the same way a brand-new publish does, for an
+    Artículo/Servicio that's either close to expiring (still publicado)
+    or already vencido but still within its grace period (see
+    Anuncio.necesita_verificacion, which this reuses so "Mis anuncios"
+    shows/hides the banner consistent with what this view will allow —
+    an Evento or one past its grace period both 404).
+
+    A vencido anuncio also flips back to publicado — it's the only way
+    for a resident to undo an expiry themselves (reactivating via
+    Archivado goes through MV5-c's separate Archivar/Reactivar cycle
+    instead) — so it respects MAX_ANUNCIOS_PUBLICADOS (MV3-g) under the
+    same select_for_update lock PublicarAnuncioView/ReactivarAnuncioView
+    use, same as a real reactivation; a still-publicado anuncio was
+    never going to change its own count, so it skips that check."""
+
+    def post(self, request, pk):
+        with transaction.atomic():
+            anuncio = get_object_or_404(
+                Anuncio.objects.select_for_update(),
+                pk=pk,
+                proveedor=request.user,
+            )
+            if not anuncio.necesita_verificacion:
+                raise Http404
+
+            estaba_vencido = anuncio.estado == Anuncio.Estado.VENCIDO
+            if estaba_vencido:
+                get_user_model().objects.select_for_update().get(
+                    pk=request.user.pk
+                )
+                publicados = Anuncio.objects.filter(
+                    proveedor=request.user, estado=Anuncio.Estado.PUBLICADO
+                ).count()
+                if publicados >= settings.MAX_ANUNCIOS_PUBLICADOS:
+                    messages.error(
+                        request,
+                        "Alcanzaste el límite de "
+                        f"{settings.MAX_ANUNCIOS_PUBLICADOS} anuncios "
+                        "publicados. Archivá otro para poder reactivar "
+                        "este.",
+                    )
+                    return redirect(
+                        f"{reverse('mercadito-mis-anuncios')}?tab=inactivos"
+                    )
+
+            hoy = timezone.now().date()
+            anuncio.fecha_verificacion = hoy
+            anuncio.fecha_vencimiento = add_months(
+                hoy, MESES_VENCIMIENTO_POR_CATEGORIA[anuncio.categoria]
+            )
+            update_fields = ["fecha_verificacion", "fecha_vencimiento"]
+            if estaba_vencido:
+                anuncio.estado = Anuncio.Estado.PUBLICADO
+                update_fields.append("estado")
+            anuncio.save(update_fields=update_fields)
+
+        fecha_vencimiento = date_format(anuncio.fecha_vencimiento)
+        if estaba_vencido:
+            messages.success(
+                request,
+                "¡Listo! Tu anuncio volvió a publicarse y vence el "
+                f"{fecha_vencimiento}.",
+            )
+        else:
+            messages.success(
+                request,
+                f"¡Listo! Verificamos tu anuncio, ahora vence el "
+                f"{fecha_vencimiento}.",
+            )
         return redirect(f"{reverse('mercadito-mis-anuncios')}?tab=publicados")

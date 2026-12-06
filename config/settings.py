@@ -74,6 +74,15 @@ ITEMS_POR_PAGINA = int(os.environ.get("ITEMS_POR_PAGINA", "20"))
 # hidden (estado=oculto_reportes, MV4-d).
 REPORTES_PARA_OCULTAR = int(os.environ.get("REPORTES_PARA_OCULTAR", "3"))
 
+# Days before fecha_vencimiento a publicado Artículo/Servicio starts
+# showing the "Sigue disponible" verification banner (MV5-d).
+DIAS_AVISO_VENCIMIENTO = int(os.environ.get("DIAS_AVISO_VENCIMIENTO", "14"))
+
+# Days past fecha_vencimiento a vencido Artículo/Servicio can still be
+# verified back to publicado (MV5-d) before vencer_anuncios (MV5-e)
+# archives it for good.
+DIAS_GRACIA_VENCIDO = int(os.environ.get("DIAS_GRACIA_VENCIDO", "30"))
+
 # Comma-separated list of allowed hostnames, e.g. "example.com,www.example.com".
 # Not needed for local dev: Django allows localhost/127.0.0.1 automatically
 # when DEBUG=True regardless of this setting.
