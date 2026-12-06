@@ -539,6 +539,56 @@ class MisAnunciosViewTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, "No tenés anuncios en esta pestaña.")
 
+    def test_shows_archivar_for_a_publicado_row(self):
+        create_anuncio(self.proveedor, titulo="Bicicleta usada")
+        response = self.client.get(self.url)
+        self.assertContains(response, "archivar-btn")
+
+    def test_shows_archivar_for_a_vencido_row(self):
+        create_anuncio(
+            self.proveedor,
+            titulo="Anuncio vencido",
+            estado=Anuncio.Estado.VENCIDO,
+        )
+        response = self.client.get(self.url, {"tab": "inactivos"})
+        self.assertContains(response, "archivar-btn")
+
+    def test_hides_archivar_for_an_oculto_reportes_row(self):
+        create_anuncio(
+            self.proveedor,
+            titulo="Anuncio oculto",
+            estado=Anuncio.Estado.OCULTO_REPORTES,
+        )
+        response = self.client.get(self.url, {"tab": "inactivos"})
+        self.assertNotContains(response, "archivar-btn")
+
+    def test_shows_an_enabled_reactivar_for_an_archivado_articulo(self):
+        create_anuncio(
+            self.proveedor,
+            titulo="Anuncio archivado",
+            estado=Anuncio.Estado.ARCHIVADO,
+        )
+        response = self.client.get(self.url, {"tab": "archivados"})
+        self.assertContains(response, "Reactivar")
+        self.assertNotContains(response, "disabled")
+
+    def test_shows_a_disabled_reactivar_for_an_archivado_evento_in_the_past(
+        self,
+    ):
+        create_anuncio(
+            self.proveedor,
+            titulo="Evento pasado",
+            categoria=Anuncio.Categoria.EVENTO,
+            estado=Anuncio.Estado.ARCHIVADO,
+            fecha_evento=timezone.now().date() - datetime.timedelta(5),
+            hora_evento=datetime.time(10, 0),
+        )
+        response = self.client.get(self.url, {"tab": "archivados"})
+        self.assertContains(response, "disabled")
+        self.assertContains(
+            response, "No se puede reactivar: la fecha del evento ya pasó."
+        )
+
 
 class AnuncioModelTests(TestCase):
     def test_default_estado_is_publicado(self):
@@ -585,6 +635,42 @@ class AnuncioModelTests(TestCase):
         proveedor = create_user("vecino", phone_number="")
         anuncio = create_anuncio(proveedor, usar_numero_perfil=True)
         self.assertEqual(anuncio.whatsapp_url, "")
+
+    def test_puede_reactivarse_false_when_not_archivado(self):
+        anuncio = create_anuncio(
+            create_user("vecino"), estado=Anuncio.Estado.PUBLICADO
+        )
+        self.assertFalse(anuncio.puede_reactivarse)
+
+    def test_puede_reactivarse_true_for_an_archivado_articulo(self):
+        anuncio = create_anuncio(
+            create_user("vecino"), estado=Anuncio.Estado.ARCHIVADO
+        )
+        self.assertTrue(anuncio.puede_reactivarse)
+
+    def test_puede_reactivarse_true_for_an_archivado_evento_in_the_future(
+        self,
+    ):
+        anuncio = create_anuncio(
+            create_user("vecino"),
+            categoria=Anuncio.Categoria.EVENTO,
+            estado=Anuncio.Estado.ARCHIVADO,
+            fecha_evento=timezone.now().date() + datetime.timedelta(5),
+            hora_evento=datetime.time(10, 0),
+        )
+        self.assertTrue(anuncio.puede_reactivarse)
+
+    def test_puede_reactivarse_false_for_an_archivado_evento_in_the_past(
+        self,
+    ):
+        anuncio = create_anuncio(
+            create_user("vecino"),
+            categoria=Anuncio.Categoria.EVENTO,
+            estado=Anuncio.Estado.ARCHIVADO,
+            fecha_evento=timezone.now().date() - datetime.timedelta(5),
+            hora_evento=datetime.time(10, 0),
+        )
+        self.assertFalse(anuncio.puede_reactivarse)
 
 
 class FotoAnuncioModelTests(TempMediaRootTestCase):
@@ -1623,6 +1709,235 @@ class EditarAnuncioViewTests(TempMediaRootTestCase):
         messages_list = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages_list), 1)
         self.assertEqual(str(messages_list[0]), "Tu anuncio fue actualizado.")
+
+
+@override_settings(MERCADITO_ALPHA_ENABLED=True)
+class ArchivarAnuncioViewTests(TestCase):
+    def setUp(self):
+        self.proveedor = create_user("vecino")
+        self.anuncio = create_anuncio(self.proveedor)
+        self.url = reverse("mercadito-archivar", args=[self.anuncio.pk])
+
+    def test_requires_login(self):
+        response = self.client.post(self.url)
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={self.url}",
+            fetch_redirect_response=False,
+        )
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=False)
+    def test_disabled_returns_404_even_when_logged_in(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_returns_404_for_someone_elses_anuncio(self):
+        otro_vecino = create_user("otro_vecino")
+        self.client.force_login(otro_vecino)
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_returns_404_for_a_nonexistent_anuncio(self):
+        self.client.force_login(self.proveedor)
+        url = reverse("mercadito-archivar", args=[999999])
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_archives_a_publicado_anuncio(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.post(self.url)
+        self.anuncio.refresh_from_db()
+        self.assertEqual(self.anuncio.estado, Anuncio.Estado.ARCHIVADO)
+        self.assertRedirects(
+            response,
+            f"{reverse('mercadito-mis-anuncios')}?tab=publicados",
+            fetch_redirect_response=False,
+        )
+
+    def test_archives_a_vencido_anuncio(self):
+        self.anuncio.estado = Anuncio.Estado.VENCIDO
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        self.client.post(self.url)
+
+        self.anuncio.refresh_from_db()
+        self.assertEqual(self.anuncio.estado, Anuncio.Estado.ARCHIVADO)
+
+    def test_cannot_archive_an_oculto_reportes_anuncio(self):
+        self.anuncio.estado = Anuncio.Estado.OCULTO_REPORTES
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 404)
+        self.anuncio.refresh_from_db()
+        self.assertEqual(self.anuncio.estado, Anuncio.Estado.OCULTO_REPORTES)
+
+    def test_cannot_archive_an_already_archivado_anuncio(self):
+        self.anuncio.estado = Anuncio.Estado.ARCHIVADO
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_redirects_preserving_the_posted_tab(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.post(self.url, {"tab": "inactivos"})
+        self.assertRedirects(
+            response,
+            f"{reverse('mercadito-mis-anuncios')}?tab=inactivos",
+            fetch_redirect_response=False,
+        )
+
+    def test_ignores_an_invalid_posted_tab(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.post(self.url, {"tab": "no-existe"})
+        self.assertRedirects(
+            response,
+            f"{reverse('mercadito-mis-anuncios')}?tab=publicados",
+            fetch_redirect_response=False,
+        )
+
+    def test_shows_success_message(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.post(self.url)
+        messages_list = list(get_messages(response.wsgi_request))
+        self.assertEqual(len(messages_list), 1)
+        self.assertEqual(str(messages_list[0]), "Tu anuncio fue archivado.")
+
+
+@override_settings(MERCADITO_ALPHA_ENABLED=True)
+class ReactivarAnuncioViewTests(TestCase):
+    def setUp(self):
+        self.proveedor = create_user("vecino")
+        self.anuncio = create_anuncio(
+            self.proveedor, estado=Anuncio.Estado.ARCHIVADO
+        )
+        self.url = reverse("mercadito-reactivar", args=[self.anuncio.pk])
+
+    def test_requires_login(self):
+        response = self.client.post(self.url)
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={self.url}",
+            fetch_redirect_response=False,
+        )
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=False)
+    def test_disabled_returns_404_even_when_logged_in(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_returns_404_for_someone_elses_anuncio(self):
+        otro_vecino = create_user("otro_vecino")
+        self.client.force_login(otro_vecino)
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_returns_404_for_a_nonexistent_anuncio(self):
+        self.client.force_login(self.proveedor)
+        url = reverse("mercadito-reactivar", args=[999999])
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_returns_404_when_not_archivado(self):
+        self.anuncio.estado = Anuncio.Estado.PUBLICADO
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_reactivates_an_articulo_with_a_fresh_verificacion_y_vencimiento(
+        self,
+    ):
+        hoy = timezone.now().date()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.post(self.url)
+
+        self.anuncio.refresh_from_db()
+        self.assertEqual(self.anuncio.estado, Anuncio.Estado.PUBLICADO)
+        self.assertEqual(self.anuncio.fecha_verificacion, hoy)
+        self.assertEqual(self.anuncio.fecha_vencimiento, add_months(hoy, 3))
+        self.assertRedirects(
+            response,
+            f"{reverse('mercadito-mis-anuncios')}?tab=publicados",
+            fetch_redirect_response=False,
+        )
+
+    def test_reactivating_an_evento_keeps_fecha_evento_as_vencimiento(self):
+        fecha_evento = timezone.now().date() + datetime.timedelta(10)
+        evento = create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.EVENTO,
+            estado=Anuncio.Estado.ARCHIVADO,
+            fecha_evento=fecha_evento,
+            hora_evento=datetime.time(10, 0),
+        )
+        url = reverse("mercadito-reactivar", args=[evento.pk])
+        self.client.force_login(self.proveedor)
+
+        self.client.post(url)
+
+        evento.refresh_from_db()
+        self.assertEqual(evento.estado, Anuncio.Estado.PUBLICADO)
+        self.assertEqual(evento.fecha_vencimiento, fecha_evento)
+
+    def test_cannot_reactivate_an_evento_whose_date_already_passed(self):
+        evento = create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.EVENTO,
+            estado=Anuncio.Estado.ARCHIVADO,
+            fecha_evento=timezone.now().date() - datetime.timedelta(5),
+            hora_evento=datetime.time(10, 0),
+        )
+        url = reverse("mercadito-reactivar", args=[evento.pk])
+        self.client.force_login(self.proveedor)
+
+        response = self.client.post(url)
+
+        evento.refresh_from_db()
+        self.assertEqual(evento.estado, Anuncio.Estado.ARCHIVADO)
+        self.assertRedirects(
+            response,
+            f"{reverse('mercadito-mis-anuncios')}?tab=archivados",
+            fetch_redirect_response=False,
+        )
+        messages_list = list(get_messages(response.wsgi_request))
+        self.assertEqual(
+            str(messages_list[0]),
+            "La fecha del evento ya pasó: no se puede reactivar.",
+        )
+
+    def test_cannot_reactivate_past_the_max_anuncios_publicados_limit(self):
+        for i in range(30):
+            create_anuncio(self.proveedor, titulo=f"Anuncio {i}")
+        self.client.force_login(self.proveedor)
+
+        response = self.client.post(self.url)
+
+        self.anuncio.refresh_from_db()
+        self.assertEqual(self.anuncio.estado, Anuncio.Estado.ARCHIVADO)
+        self.assertRedirects(
+            response,
+            f"{reverse('mercadito-mis-anuncios')}?tab=archivados",
+            fetch_redirect_response=False,
+        )
+
+    def test_shows_success_message(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.post(self.url)
+        messages_list = list(get_messages(response.wsgi_request))
+        self.assertEqual(len(messages_list), 1)
+        self.assertEqual(str(messages_list[0]), "Tu anuncio fue reactivado.")
 
 
 class AnuncioFormLimitTests(TestCase):

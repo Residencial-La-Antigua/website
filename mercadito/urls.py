@@ -1,12 +1,14 @@
 from django.urls import path
 
 from .views import (
+    ArchivarAnuncioView,
     DetalleAnuncioView,
     EditarAnuncioView,
     FotoAnuncioImageView,
     ListadoAnunciosView,
     MisAnunciosView,
     PublicarAnuncioView,
+    ReactivarAnuncioView,
     ReportarAnuncioView,
 )
 
@@ -36,6 +38,16 @@ urlpatterns = [
         "anuncios/<int:pk>/editar/",
         EditarAnuncioView.as_view(),
         name="mercadito-editar",
+    ),
+    path(
+        "anuncios/<int:pk>/archivar/",
+        ArchivarAnuncioView.as_view(),
+        name="mercadito-archivar",
+    ),
+    path(
+        "anuncios/<int:pk>/reactivar/",
+        ReactivarAnuncioView.as_view(),
+        name="mercadito-reactivar",
     ),
     path("publicar/", PublicarAnuncioView.as_view(), name="mercadito-publicar"),
 ]

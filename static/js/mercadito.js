@@ -1,4 +1,22 @@
 document.addEventListener('DOMContentLoaded', function () {
+  // Same two-step pattern as calendario.js's setUpTwoStepDeleteButton: a
+  // first click arms confirmation (swaps in confirmText), a second
+  // click actually runs onConfirmed. Here onConfirmed submits a real
+  // form instead of calling fetch(), since this page has no AJAX/SPA
+  // layer to update in place afterward.
+  function setUpTwoStepConfirmButton(button, confirmText, onConfirmed) {
+    if (!button) return;
+    button.addEventListener('click', function () {
+      if (button.dataset.confirming !== 'true') {
+        button.dataset.confirming = 'true';
+        button.classList.add('is-confirming');
+        button.textContent = confirmText;
+        return;
+      }
+      onConfirmed();
+    });
+  }
+
   var categoriaSelect = document.getElementById('id_categoria');
   var fieldGroups = document.querySelectorAll('[data-categoria-fields]');
 
@@ -75,17 +93,25 @@ document.addEventListener('DOMContentLoaded', function () {
   var reportarForm = document.getElementById('reportar-form');
 
   if (reportarBtn && reportarForm) {
-    reportarBtn.addEventListener('click', function () {
-      var yaReportado = reportarBtn.dataset.reportado === 'true';
-      var confirmando = reportarBtn.classList.contains('is-confirming');
-
-      if (yaReportado || confirmando) {
+    if (reportarBtn.dataset.reportado === 'true') {
+      // Revertir reporte needs no confirmation (MV4-d).
+      reportarBtn.addEventListener('click', function () {
         reportarForm.submit();
-        return;
-      }
-
-      reportarBtn.classList.add('is-confirming');
-      reportarBtn.textContent = 'Confirmar reporte';
-    });
+      });
+    } else {
+      setUpTwoStepConfirmButton(reportarBtn, 'Confirmar reporte', function () {
+        reportarForm.submit();
+      });
+    }
   }
+
+  document.querySelectorAll('.archivar-btn').forEach(function (archivarBtn) {
+    setUpTwoStepConfirmButton(
+      archivarBtn,
+      'Confirmar archivado',
+      function () {
+        archivarBtn.closest('form').submit();
+      },
+    );
+  });
 });

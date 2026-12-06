@@ -46,9 +46,30 @@
                 {% endif %}
               </p>
             </div>
-            {% if anuncio.estado != "archivado" %}
+            {% if anuncio.estado == "archivado" %}
+              <div class="mis-row__acciones">
+                <form method="post" action="{% url 'mercadito-reactivar' anuncio.id %}">
+                  {% csrf_token %}
+                  <button
+                    type="submit"
+                    class="btn-primary"
+                    {% if not anuncio.puede_reactivarse %}disabled{% endif %}
+                  >Reactivar</button>
+                </form>
+              </div>
+              {% if not anuncio.puede_reactivarse %}
+                <span class="reactivate-hint">No se puede reactivar: la fecha del evento ya pasó.</span>
+              {% endif %}
+            {% else %}
               <div class="mis-row__acciones">
                 <a class="btn-primary" href="{% url 'mercadito-editar' anuncio.id %}">Editar</a>
+                {% if anuncio.estado != "oculto_reportes" %}
+                  <form method="post" action="{% url 'mercadito-archivar' anuncio.id %}" class="archivar-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="tab" value="{{ tab_activa }}">
+                    <button type="button" class="btn-danger archivar-btn">Archivar</button>
+                  </form>
+                {% endif %}
               </div>
             {% endif %}
           </div>
@@ -64,4 +85,8 @@
     </div>
   {% endif %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/mercadito.js' %}"></script>
 {% endblock %}

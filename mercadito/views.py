@@ -360,3 +360,108 @@ class EditarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, UpdateView):
     def get_success_url(self):
         messages.success(self.request, "Tu anuncio fue actualizado.")
         return reverse("mercadito-detalle", args=[self.object.pk])
+
+
+class ArchivarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, View):
+    """Archives one of the resident's own anuncios (MV5-c): a plain form
+    POST — the two-step confirm is handled client-side in
+    static/js/mercadito.js, the same data-confirming/text-swap pattern
+    calendario.js uses for its own delete buttons, just submitting a
+    real form on the second click instead of a fetch() (mercadito has no
+    AJAX/SPA layer to update in place, unlike the calendar).
+
+    Only available from publicado/vencido — not oculto_reportes, which
+    stays pending an administrator's review instead of the proveedor
+    routing around it by archiving. That also keeps "an archivado
+    anuncio was never oculto_reportes" true by construction, which is
+    what makes ReactivarAnuncioView never need to special-case it.
+
+    Redirects back to the tab the request came from (a hidden form
+    field), since the archived row just left whichever tab it was in."""
+
+    def post(self, request, pk):
+        anuncio = get_object_or_404(Anuncio, pk=pk, proveedor=request.user)
+        if anuncio.estado not in (
+            Anuncio.Estado.PUBLICADO,
+            Anuncio.Estado.VENCIDO,
+        ):
+            raise Http404
+
+        anuncio.estado = Anuncio.Estado.ARCHIVADO
+        anuncio.save(update_fields=["estado"])
+        messages.success(request, "Tu anuncio fue archivado.")
+
+        valores_validos = {valor for valor, _ in MIS_ANUNCIOS_TABS}
+        tab = request.POST.get("tab")
+        tab = tab if tab in valores_validos else "publicados"
+        return redirect(f"{reverse('mercadito-mis-anuncios')}?tab={tab}")
+
+
+class ReactivarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, View):
+    """Reactivates one of the resident's own archivado anuncios (MV5-c):
+    back to publicado, with a fresh fecha_verificacion/fecha_vencimiento
+    (the same recompute PublicarAnuncioView does for a brand-new anuncio).
+
+    Respects MAX_ANUNCIOS_PUBLICADOS (MV3-g) under the same
+    select_for_update lock PublicarAnuncioView uses against the same
+    TOCTOU; an Evento whose fecha_evento already passed can't be
+    reactivated either — both checked via Anuncio.puede_reactivarse, so
+    "Mis anuncios" shows/hides the button consistent with what this view
+    will actually allow. Both are reported with an error message rather
+    than a 404, since the button itself was legitimately shown (or
+    legitimately clickable at the time the page was rendered) — only a
+    non-archivado or someone-else's anuncio 404s."""
+
+    def post(self, request, pk):
+        with transaction.atomic():
+            anuncio = get_object_or_404(
+                Anuncio.objects.select_for_update(),
+                pk=pk,
+                proveedor=request.user,
+            )
+            if anuncio.estado != Anuncio.Estado.ARCHIVADO:
+                raise Http404
+
+            archivados_url = (
+                f"{reverse('mercadito-mis-anuncios')}?tab=archivados"
+            )
+            if not anuncio.puede_reactivarse:
+                messages.error(
+                    request,
+                    "La fecha del evento ya pasó: no se puede reactivar.",
+                )
+                return redirect(archivados_url)
+
+            get_user_model().objects.select_for_update().get(pk=request.user.pk)
+            publicados = Anuncio.objects.filter(
+                proveedor=request.user, estado=Anuncio.Estado.PUBLICADO
+            ).count()
+            if publicados >= settings.MAX_ANUNCIOS_PUBLICADOS:
+                messages.error(
+                    request,
+                    "Alcanzaste el límite de "
+                    f"{settings.MAX_ANUNCIOS_PUBLICADOS} anuncios "
+                    "publicados. Archivá otro para poder reactivar este.",
+                )
+                return redirect(archivados_url)
+
+            hoy = timezone.now().date()
+            if anuncio.categoria == Anuncio.Categoria.EVENTO:
+                fecha_vencimiento = anuncio.fecha_evento
+            else:
+                fecha_vencimiento = add_months(
+                    hoy, MESES_VENCIMIENTO_POR_CATEGORIA[anuncio.categoria]
+                )
+            anuncio.estado = Anuncio.Estado.PUBLICADO
+            anuncio.fecha_verificacion = hoy
+            anuncio.fecha_vencimiento = fecha_vencimiento
+            anuncio.save(
+                update_fields=[
+                    "estado",
+                    "fecha_verificacion",
+                    "fecha_vencimiento",
+                ]
+            )
+
+        messages.success(request, "Tu anuncio fue reactivado.")
+        return redirect(f"{reverse('mercadito-mis-anuncios')}?tab=publicados")

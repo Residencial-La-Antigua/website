@@ -6,6 +6,7 @@ from django.core.files.storage import storages
 from django.db import models
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
+from django.utils import timezone
 
 from config.choices import STREET_CHOICES
 
@@ -103,6 +104,22 @@ class Anuncio(models.Model):
         )
         digitos = re.sub(r"\D", "", numero)
         return f"https://wa.me/{digitos}" if digitos else ""
+
+    @property
+    def puede_reactivarse(self):
+        """Whether "Reactivar" (MV5-c) should work on this anuncio right
+        now: only archivado anuncios are reactivatable at all (an
+        oculto_reportes one never reaches archivado in the first place —
+        see ArchivarAnuncioView — so there's nothing to special-case for
+        it here), and an Evento whose date already passed can't be
+        reactivated regardless. Doesn't check MAX_ANUNCIOS_PUBLICADOS:
+        that's a soft limit resolved with an error message on attempt,
+        same as publishing, not a reason to hide the button."""
+        if self.estado != self.Estado.ARCHIVADO:
+            return False
+        if self.categoria == self.Categoria.EVENTO:
+            return self.fecha_evento >= timezone.now().date()
+        return True
 
 
 class FotoAnuncio(models.Model):
