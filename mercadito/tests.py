@@ -244,6 +244,24 @@ class ListadoArticulosRenderTests(TestCase):
         self.assertFalse(response.context["is_paginated"])
         self.assertNotContains(response, "pagination")
 
+    def test_shows_an_invitation_to_publish_when_there_are_no_anuncios(self):
+        response = self.client.get(self.url)
+
+        self.assertContains(
+            response, "Todavía no hay anuncios en esta categoría."
+        )
+        self.assertContains(response, "Publicá el primero")
+        self.assertNotContains(response, "anuncio-grid")
+
+    def test_does_not_show_the_invitation_when_there_are_anuncios(self):
+        create_anuncio(self.proveedor, titulo="Bicicleta usada")
+
+        response = self.client.get(self.url)
+
+        self.assertNotContains(
+            response, "Todavía no hay anuncios en esta categoría."
+        )
+
 
 class AnuncioModelTests(TestCase):
     def test_default_estado_is_publicado(self):

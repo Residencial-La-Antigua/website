@@ -149,3 +149,19 @@ span.page-btn[aria-disabled='true'] {
   font-size: 0.85rem;
   color: var(--color-text-muted);
 }
+
+.empty-row {
+  width: 100%;
+  padding: 3rem 1.5rem;
+  text-align: center;
+  background-color: var(--color-surface);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  color: var(--color-text-muted);
+}
+
+.empty-row p {
+  margin: 0 0 1.1rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
