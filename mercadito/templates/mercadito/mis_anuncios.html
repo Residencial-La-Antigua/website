@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Mis anuncios{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/mercadito.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="wrap mis-anuncios">
+  <div class="mis-anuncios__header">
+    <h1>Mis anuncios</h1>
+    <a class="btn" href="{% url 'mercadito-publicar' %}">Publicar anuncio</a>
+  </div>
+
+  <nav class="category-tabs" aria-label="Estado de mis anuncios">
+    {% for tab in tabs %}
+      <a class="tab{% if tab.activa %} is-active{% endif %}" href="?tab={{ tab.tab }}">{{ tab.label }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if anuncios %}
+    <div class="mis-list">
+      {% for anuncio in anuncios %}
+        <div class="mis-row">
+          <div class="mis-row__main">
+            {% with foto=anuncio.foto_portada %}
+              {% if foto %}
+                <img class="mis-row__thumb" src="{% url 'foto-anuncio-imagen' anuncio.id foto.id %}" alt="">
+              {% else %}
+                <div class="mis-row__thumb"></div>
+              {% endif %}
+            {% endwith %}
+            <div class="mis-row__content">
+              <div class="mis-row__content-top">
+                <span class="status-badge status-badge--{{ anuncio.estado }}">{{ anuncio.get_estado_display }}</span>
+                <span class="mis-row__categoria">{{ anuncio.get_categoria_display }}</span>
+              </div>
+              <h3 class="mis-row__titulo">{{ anuncio.titulo }}</h3>
+              <p class="mis-row__meta">
+                {% if anuncio.categoria == "evento" %}
+                  Evento el {{ anuncio.fecha_vencimiento }}
+                {% else %}
+                  Vence el {{ anuncio.fecha_vencimiento }}
+                {% endif %}
+              </p>
+            </div>
+          </div>
+          {% if anuncio.estado == "oculto_reportes" %}
+            <div class="mis-banner mis-banner--muted">Oculto temporalmente: un administrador lo revisará.</div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-row">
+      <p>No tenés anuncios en esta pestaña.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

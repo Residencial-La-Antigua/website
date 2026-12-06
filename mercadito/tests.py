@@ -407,6 +407,139 @@ class ListadoAnunciosRenderTests(TestCase):
         )
 
 
+@override_settings(
+    MERCADITO_ALPHA_ENABLED=True, STORAGES=_STORAGES_WITHOUT_MANIFEST
+)
+class MisAnunciosViewTests(TestCase):
+    def setUp(self):
+        self.url = reverse("mercadito-mis-anuncios")
+        self.proveedor = create_user("vecino")
+        self.client.force_login(self.proveedor)
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=False)
+    def test_disabled_returns_404_even_when_logged_in(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_requires_login(self):
+        self.client.logout()
+        response = self.client.get(self.url)
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={self.url}",
+            fetch_redirect_response=False,
+        )
+
+    def test_publicados_tab_is_active_by_default(self):
+        create_anuncio(self.proveedor, titulo="Bicicleta usada")
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "Bicicleta usada")
+
+    def test_only_shows_the_requesting_users_own_anuncios(self):
+        create_anuncio(self.proveedor, titulo="Mi bicicleta")
+        otro_vecino = create_user("otro_vecino")
+        create_anuncio(otro_vecino, titulo="Bicicleta de otro vecino")
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "Mi bicicleta")
+        self.assertNotContains(response, "Bicicleta de otro vecino")
+
+    def test_publicados_tab_label_shows_the_count_against_the_max(self):
+        create_anuncio(self.proveedor, titulo="Bicicleta usada")
+
+        response = self.client.get(self.url)
+
+        self.assertContains(
+            response,
+            f"Publicados (1/{settings.MAX_ANUNCIOS_PUBLICADOS})",
+        )
+
+    def test_publicados_tab_excludes_vencido_oculto_and_archivado(self):
+        create_anuncio(self.proveedor, titulo="Anuncio publicado")
+        create_anuncio(
+            self.proveedor,
+            titulo="Anuncio vencido",
+            estado=Anuncio.Estado.VENCIDO,
+        )
+        create_anuncio(
+            self.proveedor,
+            titulo="Anuncio oculto",
+            estado=Anuncio.Estado.OCULTO_REPORTES,
+        )
+        create_anuncio(
+            self.proveedor,
+            titulo="Anuncio archivado",
+            estado=Anuncio.Estado.ARCHIVADO,
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "Anuncio publicado")
+        self.assertNotContains(response, "Anuncio vencido")
+        self.assertNotContains(response, "Anuncio oculto")
+        self.assertNotContains(response, "Anuncio archivado")
+
+    def test_inactivos_tab_shows_vencido_and_oculto_but_not_archivado(self):
+        create_anuncio(
+            self.proveedor,
+            titulo="Anuncio vencido",
+            estado=Anuncio.Estado.VENCIDO,
+        )
+        create_anuncio(
+            self.proveedor,
+            titulo="Anuncio oculto",
+            estado=Anuncio.Estado.OCULTO_REPORTES,
+        )
+        create_anuncio(
+            self.proveedor,
+            titulo="Anuncio archivado",
+            estado=Anuncio.Estado.ARCHIVADO,
+        )
+
+        response = self.client.get(self.url, {"tab": "inactivos"})
+
+        self.assertContains(response, "Anuncio vencido")
+        self.assertContains(response, "Anuncio oculto")
+        self.assertNotContains(response, "Anuncio archivado")
+
+    def test_archivados_tab_only_shows_archivado(self):
+        create_anuncio(
+            self.proveedor,
+            titulo="Anuncio archivado",
+            estado=Anuncio.Estado.ARCHIVADO,
+        )
+        create_anuncio(
+            self.proveedor,
+            titulo="Anuncio vencido",
+            estado=Anuncio.Estado.VENCIDO,
+        )
+
+        response = self.client.get(self.url, {"tab": "archivados"})
+
+        self.assertContains(response, "Anuncio archivado")
+        self.assertNotContains(response, "Anuncio vencido")
+
+    def test_shows_the_oculto_reportes_notice(self):
+        create_anuncio(
+            self.proveedor,
+            titulo="Anuncio oculto",
+            estado=Anuncio.Estado.OCULTO_REPORTES,
+        )
+
+        response = self.client.get(self.url, {"tab": "inactivos"})
+
+        self.assertContains(
+            response, "Oculto temporalmente: un administrador lo revisará."
+        )
+
+    def test_empty_tab_shows_an_empty_state(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, "No tenés anuncios en esta pestaña.")
+
+
 class AnuncioModelTests(TestCase):
     def test_default_estado_is_publicado(self):
         anuncio = create_anuncio(create_user("vecino"))

@@ -11,7 +11,10 @@
 <div class="wrap mercadito-listado">
   <div class="mercadito-listado__header">
     <h1>Mercadito de Vecinos</h1>
-    <a class="btn" href="{% url 'mercadito-publicar' %}">Publicar anuncio</a>
+    <div class="mercadito-listado__header-acciones">
+      <a class="btn-link" href="{% url 'mercadito-mis-anuncios' %}">Mis anuncios</a>
+      <a class="btn" href="{% url 'mercadito-publicar' %}">Publicar anuncio</a>
+    </div>
   </div>
 
   <nav class="category-tabs" aria-label="Categorías">

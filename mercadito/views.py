@@ -92,6 +92,75 @@ class ListadoAnunciosView(AlphaGatedMixin, LoginRequiredMixin, ListView):
         return context
 
 
+#: "Mis anuncios" tabs (MV5-a), in display order. Unlike CATEGORIA_TABS
+#: these filter on estado, not categoria; "inactivos" groups two estados
+#: that both mean "not currently shown in the mercadito, not archived".
+MIS_ANUNCIOS_TABS = (
+    ("publicados", "Publicados"),
+    ("inactivos", "Inactivos"),
+    ("archivados", "Archivados"),
+)
+
+
+class MisAnunciosView(AlphaGatedMixin, LoginRequiredMixin, ListView):
+    """ "Mis anuncios" (MV5-a): the resident's own anuncios, grouped into
+    tabs by estado — Publicados, Inactivos (vencido or oculto_reportes)
+    and Archivados. Always filtered to proveedor=request.user; there's no
+    anuncio id in this URL, so there's nothing for another resident's
+    anuncios to leak through.
+
+    Deliberately read-only: Editar (MV5-b), Archivar/Reactivar (MV5-c, a
+    blocker of MV4-e) and the "Sigue disponible" verification banner
+    (MV5-d) are later tickets — this one is just the listing, its tabs,
+    and the oculto_reportes notice."""
+
+    template_name = "mercadito/mis_anuncios.html"
+    context_object_name = "anuncios"
+
+    def get_tab_activa(self):
+        tab = self.request.GET.get("tab")
+        valores_validos = {valor for valor, _ in MIS_ANUNCIOS_TABS}
+        return tab if tab in valores_validos else "publicados"
+
+    def get_queryset(self):
+        queryset = Anuncio.objects.filter(proveedor=self.request.user)
+        tab_activa = self.get_tab_activa()
+        if tab_activa == "publicados":
+            queryset = queryset.filter(estado=Anuncio.Estado.PUBLICADO)
+        elif tab_activa == "inactivos":
+            queryset = queryset.filter(
+                estado__in=[
+                    Anuncio.Estado.VENCIDO,
+                    Anuncio.Estado.OCULTO_REPORTES,
+                ]
+            )
+        else:
+            queryset = queryset.filter(estado=Anuncio.Estado.ARCHIVADO)
+        return queryset.order_by("-fecha_verificacion")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        tab_activa = self.get_tab_activa()
+        publicados_count = Anuncio.objects.filter(
+            proveedor=self.request.user, estado=Anuncio.Estado.PUBLICADO
+        ).count()
+        context["tab_activa"] = tab_activa
+        context["tabs"] = [
+            {
+                "tab": tab,
+                "label": (
+                    f"{label} ({publicados_count}/"
+                    f"{settings.MAX_ANUNCIOS_PUBLICADOS})"
+                    if tab == "publicados"
+                    else label
+                ),
+                "activa": tab == tab_activa,
+            }
+            for tab, label in MIS_ANUNCIOS_TABS
+        ]
+        return context
+
+
 class DetalleAnuncioView(AlphaGatedMixin, LoginRequiredMixin, DetailView):
     """Full anuncio detail (MV4-a): all fields, up to a 3-photo gallery, and
     Evento's fecha/hora/lugar (lugar_evento is optional, see AnuncioForm).

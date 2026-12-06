@@ -4,12 +4,18 @@ from .views import (
     DetalleAnuncioView,
     FotoAnuncioImageView,
     ListadoAnunciosView,
+    MisAnunciosView,
     PublicarAnuncioView,
     ReportarAnuncioView,
 )
 
 urlpatterns = [
     path("", ListadoAnunciosView.as_view(), name="mercadito-listado"),
+    path(
+        "mis-anuncios/",
+        MisAnunciosView.as_view(),
+        name="mercadito-mis-anuncios",
+    ),
     path(
         "anuncios/<int:pk>/",
         DetalleAnuncioView.as_view(),
