@@ -51,6 +51,16 @@ def create_user(username, **overrides):
     return User.objects.create_user(**fields)
 
 
+def create_superuser(username):
+    return User.objects.create_superuser(
+        username=username,
+        email=f"{username}@example.com",
+        password="clave-segura-123",
+        street="Jade",
+        house_number="1",
+    )
+
+
 def create_anuncio(proveedor, **overrides):
     fields = {
         "proveedor": proveedor,
@@ -2553,3 +2563,55 @@ class TarjetaAnuncioTemplateTests(TempMediaRootTestCase):
                 html = self._render(anuncio)
 
                 self.assertNotIn("anuncio-card__fecha-evento", html)
+
+
+@override_settings(STORAGES=_STORAGES_WITHOUT_MANIFEST)
+class AnuncioAdminTests(TestCase):
+    """MV6-a: Anuncio in Django admin, gated by is_staff (admin's own
+    built-in behavior, nothing custom needed) with the required columns."""
+
+    def setUp(self):
+        self.proveedor = create_user("vecina")
+        self.anuncio = create_anuncio(self.proveedor)
+        self.url = reverse("admin:mercadito_anuncio_changelist")
+
+    def test_anonymous_user_is_redirected_to_admin_login(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(
+            response,
+            f"{reverse('admin:login')}?next={self.url}",
+            fetch_redirect_response=False,
+        )
+
+    def test_non_staff_resident_is_redirected_to_admin_login(self):
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertRedirects(
+            response,
+            f"{reverse('admin:login')}?next={self.url}",
+            fetch_redirect_response=False,
+        )
+
+    def test_staff_user_can_reach_the_changelist(self):
+        staff = create_superuser("staff_vecinal")
+        self.client.force_login(staff)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_changelist_shows_the_required_columns(self):
+        staff = create_superuser("staff_vecinal")
+        self.client.force_login(staff)
+        otro_vecino = create_user("otro_vecino")
+        ReporteAnuncio.objects.create(anuncio=self.anuncio, usuario=otro_vecino)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, self.anuncio.titulo)
+        self.assertContains(response, "Artículo")
+        self.assertContains(response, self.proveedor.username)
+        self.assertContains(response, "Publicado")
+        self.assertContains(response, ">1<")  # num_reportes column
