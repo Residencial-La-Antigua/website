@@ -1129,6 +1129,25 @@ class DetalleAnuncioViewTests(TempMediaRootTestCase):
 
         self.assertContains(response, "archivar-btn")
 
+    def test_never_shows_both_action_groups_at_once(self):
+        """MV4-f: reportar and editar/archivar are mutually exclusive by
+        construction (one {% if %}/{% else %} in detalle.html), but this
+        pins that down explicitly for both viewer roles."""
+        self.client.force_login(self.proveedor)
+        response = self.client.get(self.url)
+        self.assertContains(response, "detalle-anuncio__acciones", count=1)
+        self.assertNotContains(response, "reportar-btn")
+
+        otro_vecino = create_user("otro_vecino")
+        self.client.force_login(otro_vecino)
+        response = self.client.get(self.url)
+        self.assertContains(response, "detalle-anuncio__acciones", count=1)
+        self.assertContains(response, "reportar-btn")
+        self.assertNotContains(
+            response, reverse("mercadito-editar", args=[self.anuncio.pk])
+        )
+        self.assertNotContains(response, "archivar-btn")
+
 
 @override_settings(STORAGES=_STORAGES_WITHOUT_MANIFEST)
 class ReportarAnuncioViewTests(TempMediaRootTestCase):
