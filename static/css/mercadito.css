@@ -30,6 +30,11 @@
   font-size: 0.9rem;
 }
 
+.anuncio-card__foto-placeholder svg {
+  width: 48px;
+  height: 48px;
+}
+
 .anuncio-card__body {
   padding: 1.25rem;
 }

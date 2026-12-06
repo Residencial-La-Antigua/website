@@ -6,6 +6,14 @@
         src="{% url 'foto-anuncio-imagen' anuncio.id foto.id %}"
         alt="{{ anuncio.titulo }}"
       />
+    {% elif anuncio.categoria == "servicio" %}
+      <div class="anuncio-card__foto-placeholder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Servicio"><rect x="3" y="7.5" width="18" height="12" rx="2"/><path d="M8.5 7.5V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.5"/><path d="M3 13h18"/></svg>
+      </div>
+    {% elif anuncio.categoria == "evento" %}
+      <div class="anuncio-card__foto-placeholder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Evento"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
+      </div>
     {% else %}
       <div class="anuncio-card__foto-placeholder">Sin foto</div>
     {% endif %}

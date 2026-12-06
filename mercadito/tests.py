@@ -827,6 +827,26 @@ class TarjetaAnuncioTemplateTests(TempMediaRootTestCase):
         self.assertIn("anuncio-card__foto-placeholder", html)
         self.assertNotIn("<img", html)
 
+    def test_shows_a_briefcase_icon_for_a_servicio_without_fotos(self):
+        anuncio = create_anuncio(
+            self.proveedor, categoria=Anuncio.Categoria.SERVICIO
+        )
+
+        html = self._render(anuncio)
+
+        self.assertIn('aria-label="Servicio"', html)
+        self.assertNotIn("Sin foto", html)
+
+    def test_shows_a_calendar_icon_for_an_evento_without_fotos(self):
+        anuncio = create_anuncio(
+            self.proveedor, categoria=Anuncio.Categoria.EVENTO
+        )
+
+        html = self._render(anuncio)
+
+        self.assertIn('aria-label="Evento"', html)
+        self.assertNotIn("Sin foto", html)
+
     def test_shows_the_first_uploaded_foto_as_the_cover_photo(self):
         anuncio = create_anuncio(self.proveedor)
         primera = FotoAnuncio.objects.create(
