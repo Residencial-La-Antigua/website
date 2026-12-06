@@ -700,6 +700,30 @@ class DetalleAnuncioViewTests(TempMediaRootTestCase):
         self.assertContains(response, "Contactar por WhatsApp")
         self.assertContains(response, "https://wa.me/87777777")
 
+    def test_omits_direccion_when_not_incluida(self):
+        self.anuncio.incluir_direccion = False
+        self.anuncio.calle = "Jade"
+        self.anuncio.numero_casa = "42"
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, "detalle-anuncio__direccion")
+        self.assertNotContains(response, "Jade")
+
+    def test_shows_direccion_when_incluida(self):
+        self.anuncio.incluir_direccion = True
+        self.anuncio.calle = "Jade"
+        self.anuncio.numero_casa = "42"
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "detalle-anuncio__direccion")
+        self.assertContains(response, "Calle Jade, casa #42")
+
     def test_shows_up_to_3_fotos_in_the_gallery(self):
         for i in range(3):
             FotoAnuncio.objects.create(

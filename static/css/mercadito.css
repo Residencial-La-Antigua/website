@@ -336,3 +336,18 @@ span.page-btn[aria-disabled='true'] {
   font-size: 1.02rem;
   font-weight: 600;
 }
+
+.detalle-anuncio__direccion {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1.1rem 0 0;
+  font-size: 0.95rem;
+  color: var(--color-text-muted);
+}
+
+.detalle-anuncio__direccion svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
