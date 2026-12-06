@@ -1,12 +1,21 @@
 /* Shared styles for the Mercadito de Vecinos section */
 
 .anuncio-card {
+  display: block;
   width: 300px;
+  color: inherit;
+  text-decoration: none;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   overflow: hidden;
+  transition: transform 0.15s ease-in-out;
+}
+
+.anuncio-card:hover {
+  color: inherit;
+  transform: scale(1.01);
 }
 
 .anuncio-card__foto {
@@ -193,4 +202,137 @@ span.page-btn[aria-disabled='true'] {
   margin: 0 0 1.1rem;
   font-size: 0.9rem;
   line-height: 1.5;
+}
+
+/* ---------- Detalle (MV4-a) ---------- */
+
+.detalle-anuncio {
+  max-width: 680px;
+  padding-top: 2.5rem;
+  padding-bottom: 4rem;
+}
+
+.detalle-anuncio__volver {
+  display: inline-block;
+  margin-bottom: 1.1rem;
+  font-size: 0.9rem;
+}
+
+.detalle-anuncio__titulo-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+
+.detalle-anuncio__categoria {
+  display: inline-block;
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background-color: var(--color-primary-pale);
+  color: var(--color-primary-dark);
+  border: 1px solid var(--color-border);
+}
+
+.detalle-anuncio__titulo-row h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.25;
+}
+
+.detalle-anuncio__galeria {
+  margin-bottom: 1.4rem;
+}
+
+.detalle-anuncio__foto-principal {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+
+.detalle-anuncio__miniaturas {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.65rem;
+}
+
+.detalle-anuncio__miniatura {
+  width: 74px;
+  height: 56px;
+  padding: 0;
+  border-radius: 6px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  overflow: hidden;
+  background: none;
+}
+
+.detalle-anuncio__miniatura.is-active {
+  border-color: var(--color-primary);
+}
+
+.detalle-anuncio__miniatura img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.detalle-anuncio__precio {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--color-accent);
+  margin: 1.4rem 0 0;
+}
+
+.detalle-anuncio__meta {
+  margin: 1rem 0 0;
+  padding: 0.9rem 1rem;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.detalle-anuncio__meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  font-size: 0.98rem;
+}
+
+.detalle-anuncio__meta-row + .detalle-anuncio__meta-row {
+  margin-top: 0.5rem;
+}
+
+.detalle-anuncio__meta-row svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  color: var(--color-secondary);
+}
+
+.detalle-anuncio__descripcion {
+  margin: 1.5rem 0 0;
+  font-size: 1rem;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+.detalle-anuncio__divisor {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 1.75rem 0;
+}
+
+.detalle-anuncio__proveedor {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 600;
 }

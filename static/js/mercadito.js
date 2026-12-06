@@ -43,4 +43,18 @@ document.addEventListener('DOMContentLoaded', function () {
     descripcion.addEventListener('input', syncCounter);
     syncCounter();
   }
+
+  var fotoPrincipal = document.getElementById('detalle-foto-principal');
+  var miniaturas = document.querySelectorAll('.detalle-anuncio__miniatura');
+
+  if (fotoPrincipal && miniaturas.length) {
+    miniaturas.forEach(function (miniatura) {
+      miniatura.addEventListener('click', function () {
+        fotoPrincipal.src = miniatura.dataset.fotoSrc;
+        miniaturas.forEach(function (otra) {
+          otra.classList.toggle('is-active', otra === miniatura);
+        });
+      });
+    });
+  }
 });

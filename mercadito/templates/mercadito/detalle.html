@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ anuncio.titulo }}{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/mercadito.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="wrap detalle-anuncio">
+  <a class="detalle-anuncio__volver" href="{% url 'mercadito-listado' %}">‹ Volver al mercadito</a>
+
+  <div class="detalle-anuncio__titulo-row">
+    <span class="detalle-anuncio__categoria">{{ anuncio.get_categoria_display }}</span>
+    <h1>{{ anuncio.titulo }}</h1>
+  </div>
+
+  {% with fotos=anuncio.fotos.all %}
+    {% if fotos %}
+      <div class="detalle-anuncio__galeria">
+        <img
+          class="detalle-anuncio__foto-principal"
+          id="detalle-foto-principal"
+          src="{% url 'foto-anuncio-imagen' anuncio.id fotos.0.id %}"
+          alt="{{ anuncio.titulo }}"
+        />
+        {% if fotos|length > 1 %}
+          <div class="detalle-anuncio__miniaturas">
+            {% for foto in fotos %}
+              <button
+                type="button"
+                class="detalle-anuncio__miniatura{% if forloop.first %} is-active{% endif %}"
+                data-foto-src="{% url 'foto-anuncio-imagen' anuncio.id foto.id %}"
+                aria-label="Ver foto {{ forloop.counter }} de {{ fotos|length }}"
+              >
+                <img src="{% url 'foto-anuncio-imagen' anuncio.id foto.id %}" alt="" />
+              </button>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  {% if anuncio.precio %}
+    <p class="detalle-anuncio__precio">{{ anuncio.precio }}</p>
+  {% endif %}
+
+  {% if anuncio.categoria == "evento" %}
+    <div class="detalle-anuncio__meta">
+      <p class="detalle-anuncio__meta-row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>
+        {{ anuncio.fecha_evento }}
+      </p>
+      <p class="detalle-anuncio__meta-row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+        {{ anuncio.hora_evento }}
+      </p>
+      {% if anuncio.lugar_evento %}
+        <p class="detalle-anuncio__meta-row">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.2A7 7 0 0 1 19 9.8C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.3"/></svg>
+          {{ anuncio.lugar_evento }}
+        </p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <p class="detalle-anuncio__descripcion">{{ anuncio.descripcion }}</p>
+
+  <hr class="detalle-anuncio__divisor" />
+
+  <p class="detalle-anuncio__proveedor">{{ anuncio.proveedor.get_full_name }}</p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/mercadito.js' %}"></script>
+{% endblock %}

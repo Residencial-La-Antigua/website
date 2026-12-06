@@ -1,5 +1,5 @@
 {% with foto=anuncio.foto_portada %}
-<article class="anuncio-card">
+<a class="anuncio-card" href="{% url 'mercadito-detalle' anuncio.id %}">
   <div class="anuncio-card__foto">
     <span class="anuncio-card__badge">{{ anuncio.get_categoria_display }}</span>
     {% if foto %}
@@ -32,5 +32,5 @@
     <p class="anuncio-card__descripcion">{{ anuncio.descripcion }}</p>
     <p class="anuncio-card__proveedor">{{ anuncio.proveedor.get_full_name }}</p>
   </div>
-</article>
+</a>
 {% endwith %}

@@ -591,6 +591,161 @@ class FotoAnuncioImageViewTests(TempMediaRootTestCase):
         self.assertEqual(response.status_code, 404)
 
 
+@override_settings(
+    MERCADITO_ALPHA_ENABLED=True, STORAGES=_STORAGES_WITHOUT_MANIFEST
+)
+class DetalleAnuncioViewTests(TempMediaRootTestCase):
+    def setUp(self):
+        self.proveedor = create_user(
+            "vecino", first_name="Ana", last_name="Pérez"
+        )
+        self.anuncio = create_anuncio(
+            self.proveedor,
+            titulo="Bicicleta usada",
+            descripcion="Bicicleta en buen estado",
+            precio="₡50,000",
+        )
+        self.url = reverse("mercadito-detalle", args=[self.anuncio.pk])
+
+    def test_requires_login(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={self.url}",
+            fetch_redirect_response=False,
+        )
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=False)
+    def test_disabled_returns_404_even_when_logged_in(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_shows_categoria_titulo_descripcion_precio_and_proveedor(self):
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "Bicicleta usada")
+        self.assertContains(response, "Bicicleta en buen estado")
+        self.assertContains(response, "₡50,000")
+        self.assertContains(response, "Artículo")
+        self.assertContains(response, "Ana Pérez")
+
+    def test_omits_precio_when_anuncio_has_no_precio(self):
+        self.anuncio.precio = ""
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, "detalle-anuncio__precio")
+
+    def test_shows_up_to_3_fotos_in_the_gallery(self):
+        for i in range(3):
+            FotoAnuncio.objects.create(
+                anuncio=self.anuncio, imagen=one_pixel_png(), orden=i
+            )
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "detalle-anuncio__foto-principal")
+        self.assertContains(response, 'aria-label="Ver foto', count=3)
+
+    def test_shows_no_gallery_when_anuncio_has_no_fotos(self):
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, "detalle-anuncio__foto-principal")
+
+    def test_shows_fecha_hora_y_lugar_for_un_evento(self):
+        evento = create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.EVENTO,
+            titulo="Bazar navideno",
+            fecha_evento=datetime.date(2026, 12, 25),
+            hora_evento=datetime.time(18, 0),
+            lugar_evento="Salón comunal",
+        )
+        url = reverse("mercadito-detalle", args=[evento.pk])
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(url)
+
+        self.assertContains(response, "25 de diciembre de 2026")
+        self.assertContains(response, "18:00")
+        self.assertContains(response, "Salón comunal")
+        self.assertContains(response, "detalle-anuncio__meta-row", count=3)
+
+    def test_omits_lugar_row_when_not_provided_for_un_evento(self):
+        evento = create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.EVENTO,
+            titulo="Bazar navideno",
+            fecha_evento=datetime.date(2026, 12, 25),
+            hora_evento=datetime.time(18, 0),
+            lugar_evento="",
+        )
+        url = reverse("mercadito-detalle", args=[evento.pk])
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(url)
+
+        self.assertContains(response, "detalle-anuncio__meta-row", count=2)
+
+    def test_does_not_show_the_evento_meta_block_for_articulo_or_servicio(
+        self,
+    ):
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, 'detalle-anuncio__meta"')
+
+    def test_returns_404_for_a_non_published_anuncio_to_another_resident(
+        self,
+    ):
+        self.anuncio.estado = Anuncio.Estado.ARCHIVADO
+        self.anuncio.save()
+        otro_vecino = create_user("otro_vecino")
+        self.client.force_login(otro_vecino)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_allows_the_proveedor_to_see_their_own_non_published_anuncio(
+        self,
+    ):
+        self.anuncio.estado = Anuncio.Estado.ARCHIVADO
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_allows_staff_to_see_a_non_published_anuncio(self):
+        self.anuncio.estado = Anuncio.Estado.ARCHIVADO
+        self.anuncio.save()
+        staff = create_user("staff", is_staff=True)
+        self.client.force_login(staff)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_returns_404_for_a_nonexistent_anuncio(self):
+        self.client.force_login(self.proveedor)
+        url = reverse("mercadito-detalle", args=[999999])
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 404)
+
+
 @override_settings(STORAGES=_STORAGES_WITHOUT_MANIFEST)
 class PublicarAnuncioViewTests(TempMediaRootTestCase):
     def setUp(self):
@@ -1033,10 +1188,10 @@ class AnunciosStorageBackendTests(TestCase):
 
 
 class TarjetaAnuncioTemplateTests(TempMediaRootTestCase):
-    """mercadito/_tarjeta_anuncio.html (MV1-a) has no view of its own yet —
-    it's a reusable {% include %} that MV2-b and friends will render inside
-    a listing page — so it's exercised directly through render_to_string
-    instead of a client.get()."""
+    """mercadito/_tarjeta_anuncio.html (MV1-a) is a reusable {% include %}
+    rendered inside listing pages (MV2-b) — exercised directly through
+    render_to_string instead of a client.get(). It links to the detail
+    page (MV4-a)."""
 
     def _render(self, anuncio):
         return render_to_string(
@@ -1062,6 +1217,13 @@ class TarjetaAnuncioTemplateTests(TempMediaRootTestCase):
         self.assertIn("₡50,000", html)
         self.assertIn("Bicicleta en buen estado, poco uso", html)
         self.assertIn("Ana Pérez", html)
+
+    def test_links_to_the_detalle_page(self):
+        anuncio = create_anuncio(self.proveedor)
+
+        html = self._render(anuncio)
+
+        self.assertIn(reverse("mercadito-detalle", args=[anuncio.id]), html)
 
     def test_omits_precio_block_when_anuncio_has_no_precio(self):
         anuncio = create_anuncio(self.proveedor, precio="")

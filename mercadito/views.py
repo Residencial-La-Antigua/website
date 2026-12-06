@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.views import View
-from django.views.generic import FormView, ListView
+from django.views.generic import DetailView, FormView, ListView
 
 from .dates import add_months
 from .forms import AnuncioForm
@@ -90,6 +90,30 @@ class ListadoAnunciosView(AlphaGatedMixin, LoginRequiredMixin, ListView):
             for categoria, label in CATEGORIA_TABS
         ]
         return context
+
+
+class DetalleAnuncioView(AlphaGatedMixin, LoginRequiredMixin, DetailView):
+    """Full anuncio detail (MV4-a): all fields, up to a 3-photo gallery, and
+    Evento's fecha/hora/lugar (lugar_evento is optional, see AnuncioForm).
+
+    A non-published anuncio (expired, archived, hidden by reports) 404s for
+    anyone except its own proveedor or staff — same "don't leak existence"
+    rationale as AlphaGatedMixin, just keyed on the anuncio instead of the
+    whole alpha. Contacting the proveedor (MV4-b), the address (MV4-c),
+    reporting (MV4-d) and the owner-only actions (MV4-e/f) are later
+    tickets."""
+
+    model = Anuncio
+    template_name = "mercadito/detalle.html"
+    context_object_name = "anuncio"
+
+    def get_object(self, queryset=None):
+        anuncio = super().get_object(queryset)
+        usuario = self.request.user
+        es_propio_o_staff = usuario == anuncio.proveedor or usuario.is_staff
+        if anuncio.estado != Anuncio.Estado.PUBLICADO and not es_propio_o_staff:
+            raise Http404
+        return anuncio
 
 
 class FotoAnuncioImageView(AlphaGatedMixin, LoginRequiredMixin, View):
