@@ -133,6 +133,26 @@ class ListadoAnunciosViewTests(TestCase):
             fetch_redirect_response=False,
         )
 
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_inactive_user_cannot_log_in_and_so_cannot_reach_it(self):
+        """MV2-a's third criterion: is_active=False already blocks site
+        access globally (ModelBackend refuses to authenticate an inactive
+        user) — this just confirms that holds for the mercadito too,
+        rather than adding any new gating."""
+        create_user("vecina_inactiva", is_active=False)
+        logged_in = self.client.login(
+            username="vecina_inactiva", password="clave-segura-123"
+        )
+        self.assertFalse(logged_in)
+
+        response = self.client.get(self.url)
+
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={self.url}",
+            fetch_redirect_response=False,
+        )
+
 
 @override_settings(
     MERCADITO_ALPHA_ENABLED=True, STORAGES=_STORAGES_WITHOUT_MANIFEST
