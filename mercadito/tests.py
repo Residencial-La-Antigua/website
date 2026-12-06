@@ -1477,6 +1477,154 @@ class PublicarAnuncioViewTests(TempMediaRootTestCase):
         self.assertRedirects(response, self.url, fetch_redirect_response=False)
 
 
+@override_settings(
+    MERCADITO_ALPHA_ENABLED=True, STORAGES=_STORAGES_WITHOUT_MANIFEST
+)
+class EditarAnuncioViewTests(TempMediaRootTestCase):
+    def setUp(self):
+        self.proveedor = create_user("vecino")
+        self.anuncio = create_anuncio(
+            self.proveedor,
+            titulo="Bicicleta usada",
+            descripcion="Bicicleta en buen estado",
+            precio="₡50,000",
+        )
+        self.url = reverse("mercadito-editar", args=[self.anuncio.pk])
+
+    def _post(self, **overrides):
+        data = {
+            "categoria": Anuncio.Categoria.ARTICULO,
+            "titulo": "Bicicleta usada (editado)",
+            "descripcion": "Descripción actualizada",
+            "precio": "₡45,000",
+            **overrides,
+        }
+        self.client.force_login(self.proveedor)
+        return self.client.post(self.url, data)
+
+    def test_requires_login(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={self.url}",
+            fetch_redirect_response=False,
+        )
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=False)
+    def test_disabled_returns_404_even_when_logged_in(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_returns_404_for_someone_elses_anuncio(self):
+        otro_vecino = create_user("otro_vecino")
+        self.client.force_login(otro_vecino)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_returns_404_for_a_nonexistent_anuncio(self):
+        self.client.force_login(self.proveedor)
+        url = reverse("mercadito-editar", args=[999999])
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_get_prefills_the_existing_values(self):
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        form = response.context["form"]
+        self.assertEqual(form["titulo"].value(), "Bicicleta usada")
+        self.assertEqual(
+            form["descripcion"].value(), "Bicicleta en buen estado"
+        )
+        self.assertEqual(form["precio"].value(), "₡50,000")
+
+    def test_does_not_prefill_calle_from_the_profile(self):
+        # The publish form prefills calle/numero_casa from the resident's
+        # profile (MV3-f) on a brand-new, unbound render; editing must
+        # instead keep the anuncio's own saved address.
+        self.proveedor.street = "Rubí"
+        self.proveedor.house_number = "99"
+        self.proveedor.save()
+        self.anuncio.incluir_direccion = True
+        self.anuncio.calle = "Jade"
+        self.anuncio.numero_casa = "7"
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        form = response.context["form"]
+        self.assertEqual(form["calle"].value(), "Jade")
+        self.assertEqual(form["numero_casa"].value(), "7")
+
+    def test_the_fotos_field_is_not_present(self):
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertNotIn("fotos", response.context["form"].fields)
+        self.assertNotContains(response, 'name="fotos"')
+
+    def test_can_edit_titulo_descripcion_and_precio(self):
+        response = self._post()
+
+        self.assertRedirects(
+            response,
+            reverse("mercadito-detalle", args=[self.anuncio.pk]),
+            fetch_redirect_response=False,
+        )
+        self.anuncio.refresh_from_db()
+        self.assertEqual(self.anuncio.titulo, "Bicicleta usada (editado)")
+        self.assertEqual(self.anuncio.descripcion, "Descripción actualizada")
+        self.assertEqual(self.anuncio.precio, "₡45,000")
+
+    def test_cannot_change_the_categoria(self):
+        response = self._post(categoria=Anuncio.Categoria.SERVICIO)
+
+        self.assertRedirects(
+            response,
+            reverse("mercadito-detalle", args=[self.anuncio.pk]),
+            fetch_redirect_response=False,
+        )
+        self.anuncio.refresh_from_db()
+        self.assertEqual(self.anuncio.categoria, Anuncio.Categoria.ARTICULO)
+
+    def test_does_not_modify_fecha_verificacion_or_fecha_vencimiento(self):
+        fecha_verificacion_original = self.anuncio.fecha_verificacion
+        fecha_vencimiento_original = self.anuncio.fecha_vencimiento
+
+        self._post()
+
+        self.anuncio.refresh_from_db()
+        self.assertEqual(
+            self.anuncio.fecha_verificacion, fecha_verificacion_original
+        )
+        self.assertEqual(
+            self.anuncio.fecha_vencimiento, fecha_vencimiento_original
+        )
+
+    def test_same_validations_as_publishing_apply(self):
+        # incluir_direccion checked without calle/numero_casa fails the
+        # same way it does when publishing (MV3-f's AnuncioForm.clean()).
+        response = self._post(incluir_direccion=True, calle="", numero_casa="")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Ingresá la calle.")
+        self.assertContains(response, "Ingresá el número de casa.")
+
+    def test_shows_success_message_after_saving(self):
+        response = self._post()
+        messages_list = list(get_messages(response.wsgi_request))
+        self.assertEqual(len(messages_list), 1)
+        self.assertEqual(str(messages_list[0]), "Tu anuncio fue actualizado.")
+
+
 class AnuncioFormLimitTests(TestCase):
     def test_editing_an_existing_anuncio_does_not_count_against_its_own_limit(
         self,

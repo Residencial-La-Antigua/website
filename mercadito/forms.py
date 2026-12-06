@@ -86,9 +86,10 @@ class AnuncioForm(forms.ModelForm):
         self.initial.setdefault("categoria", Anuncio.Categoria.ARTICULO)
         self.user = user
         # Prefills calle/numero_casa from the resident's own profile
-        # (MV3-f); only matters for the initial, unbound render — a
-        # submitted value always wins over this.
-        if user is not None and not self.is_bound:
+        # (MV3-f); only matters for a brand-new, unbound render — a
+        # submitted value always wins over this, and editing an existing
+        # anuncio (MV5-b) must keep its own saved address instead.
+        if user is not None and not self.is_bound and not self.instance.pk:
             self.fields["calle"].initial = user.street
             self.fields["numero_casa"].initial = user.house_number
         # The checkbox's label carries the registered number (MV4-b); the
@@ -97,6 +98,13 @@ class AnuncioForm(forms.ModelForm):
             self.fields[
                 "usar_numero_perfil"
             ].label = f"Usar número de perfil: {user.phone_number}"
+        # Editing (MV5-b) locks categoría (disabled, not just readonly —
+        # Django then ignores whatever the POST says and keeps the
+        # instance's own value) and drops fotos entirely: changing an
+        # anuncio's photos after the fact is out of this ticket's scope.
+        if self.instance.pk:
+            self.fields["categoria"].disabled = True
+            del self.fields["fotos"]
 
     def clean_fotos(self):
         fotos = self.cleaned_data.get("fotos") or []

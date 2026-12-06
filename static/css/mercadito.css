@@ -438,6 +438,13 @@ span.page-btn[aria-disabled='true'] {
   min-width: 0;
 }
 
+.mis-row__acciones {
+  display: flex;
+  gap: 0.6rem;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
 .mis-row__content-top {
   display: flex;
   align-items: center;

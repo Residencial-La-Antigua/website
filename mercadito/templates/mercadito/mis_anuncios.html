@@ -46,6 +46,11 @@
                 {% endif %}
               </p>
             </div>
+            {% if anuncio.estado != "archivado" %}
+              <div class="mis-row__acciones">
+                <a class="btn-primary" href="{% url 'mercadito-editar' anuncio.id %}">Editar</a>
+              </div>
+            {% endif %}
           </div>
           {% if anuncio.estado == "oculto_reportes" %}
             <div class="mis-banner mis-banner--muted">Oculto temporalmente: un administrador lo revisará.</div>

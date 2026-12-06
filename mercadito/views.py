@@ -5,10 +5,10 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views import View
-from django.views.generic import DetailView, FormView, ListView
+from django.views.generic import DetailView, FormView, ListView, UpdateView
 
 from .dates import add_months
 from .forms import AnuncioForm
@@ -328,3 +328,35 @@ class PublicarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, FormView):
 
         messages.success(self.request, "Tu anuncio fue publicado.")
         return super().form_valid(form)
+
+
+class EditarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, UpdateView):
+    """Edit form for an existing Anuncio (MV5-b): the same AnuncioForm as
+    publishing, bound to an instance instead. AnuncioForm.__init__ locks
+    categoría (disabled, so a tampered POST can't change it either) and
+    drops fotos entirely while editing — both out of this ticket's scope.
+
+    fecha_verificacion/fecha_vencimiento are untouched by an edit: they
+    were never AnuncioForm fields, so ModelForm.save() leaves them as
+    they were, satisfying "editar un anuncio no modifica su fecha de
+    vencimiento" without any special-casing here.
+
+    get_queryset restricts to the requester's own anuncios — UpdateView's
+    get_object() 404s if the pk doesn't match a row in it, same
+    "don't leak existence" rationale as the rest of mercadito."""
+
+    model = Anuncio
+    form_class = AnuncioForm
+    template_name = "mercadito/editar.html"
+
+    def get_queryset(self):
+        return Anuncio.objects.filter(proveedor=self.request.user)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
+    def get_success_url(self):
+        messages.success(self.request, "Tu anuncio fue actualizado.")
+        return reverse("mercadito-detalle", args=[self.object.pk])

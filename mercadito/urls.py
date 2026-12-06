@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     DetalleAnuncioView,
+    EditarAnuncioView,
     FotoAnuncioImageView,
     ListadoAnunciosView,
     MisAnunciosView,
@@ -30,6 +31,11 @@ urlpatterns = [
         "anuncios/<int:pk>/reportar/",
         ReportarAnuncioView.as_view(),
         name="mercadito-reportar",
+    ),
+    path(
+        "anuncios/<int:pk>/editar/",
+        EditarAnuncioView.as_view(),
+        name="mercadito-editar",
     ),
     path("publicar/", PublicarAnuncioView.as_view(), name="mercadito-publicar"),
 ]
