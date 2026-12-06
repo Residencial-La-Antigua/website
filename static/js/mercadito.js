@@ -28,6 +28,19 @@ document.addEventListener('DOMContentLoaded', function () {
     syncDireccionFields();
   }
 
+  var usarNumeroPerfil = document.getElementById('id_usar_numero_perfil');
+  var numeroTelefono = document.getElementById('id_numero_telefono');
+
+  function syncNumeroTelefono() {
+    if (!usarNumeroPerfil || !numeroTelefono) return;
+    numeroTelefono.disabled = usarNumeroPerfil.checked;
+  }
+
+  if (usarNumeroPerfil && numeroTelefono) {
+    usarNumeroPerfil.addEventListener('change', syncNumeroTelefono);
+    syncNumeroTelefono();
+  }
+
   var descripcion = document.getElementById('id_descripcion');
   if (descripcion) {
     var maxLength = parseInt(descripcion.getAttribute('maxlength'), 10) || 200;

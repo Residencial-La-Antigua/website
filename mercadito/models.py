@@ -1,3 +1,5 @@
+import re
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.storage import storages
@@ -68,6 +70,12 @@ class Anuncio(models.Model):
     lugar_evento = models.CharField(
         "lugar del evento", max_length=200, blank=True
     )
+    usar_numero_perfil = models.BooleanField(
+        "usar número de perfil", default=False
+    )
+    numero_telefono = models.CharField(
+        "número de teléfono", max_length=20, blank=True
+    )
     fecha_verificacion = models.DateField("fecha de verificación")
     fecha_vencimiento = models.DateField(
         "fecha de vencimiento", null=True, blank=True
@@ -83,6 +91,18 @@ class Anuncio(models.Model):
     @property
     def foto_portada(self):
         return self.fotos.first()
+
+    @property
+    def whatsapp_url(self):
+        """wa.me link for the "Contactar por WhatsApp" link (MV4-b), or ""
+        if the proveedor didn't opt into either contact method."""
+        numero = (
+            self.proveedor.phone_number
+            if self.usar_numero_perfil
+            else self.numero_telefono
+        )
+        digitos = re.sub(r"\D", "", numero)
+        return f"https://wa.me/{digitos}" if digitos else ""
 
 
 class FotoAnuncio(models.Model):

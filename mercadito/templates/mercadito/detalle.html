@@ -71,6 +71,10 @@
   <hr class="detalle-anuncio__divisor" />
 
   <p class="detalle-anuncio__proveedor">{{ anuncio.proveedor.get_full_name }}</p>
+
+  {% if anuncio.whatsapp_url %}
+    <a class="btn-primary" href="{{ anuncio.whatsapp_url }}" target="_blank" rel="noopener">Contactar por WhatsApp</a>
+  {% endif %}
 </div>
 {% endblock %}
 

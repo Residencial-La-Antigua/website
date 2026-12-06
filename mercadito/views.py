@@ -203,6 +203,8 @@ class PublicarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, FormView):
                 incluir_direccion=form.cleaned_data["incluir_direccion"],
                 calle=form.cleaned_data["calle"],
                 numero_casa=form.cleaned_data["numero_casa"],
+                usar_numero_perfil=form.cleaned_data["usar_numero_perfil"],
+                numero_telefono=form.cleaned_data["numero_telefono"],
                 fecha_verificacion=hoy,
                 fecha_vencimiento=fecha_vencimiento,
             )

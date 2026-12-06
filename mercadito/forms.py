@@ -55,12 +55,15 @@ class AnuncioForm(forms.ModelForm):
             "incluir_direccion",
             "calle",
             "numero_casa",
+            "usar_numero_perfil",
+            "numero_telefono",
         )
         labels: ClassVar = {
             # Generic enough to cover both an item's price and an event's
             # cost, so it doesn't need to change per category (MV3-e).
             "precio": "Precio o costo",
             "incluir_direccion": "Incluir dirección de mi casa",
+            "numero_telefono": "Número de teléfono",
         }
         widgets: ClassVar = {
             "descripcion": forms.Textarea(attrs={"maxlength": 200}),
@@ -88,6 +91,12 @@ class AnuncioForm(forms.ModelForm):
         if user is not None and not self.is_bound:
             self.fields["calle"].initial = user.street
             self.fields["numero_casa"].initial = user.house_number
+        # The checkbox's label carries the registered number (MV4-b); the
+        # template only renders this field at all when the user has one.
+        if user is not None and user.phone_number:
+            self.fields[
+                "usar_numero_perfil"
+            ].label = f"Usar número de perfil: {user.phone_number}"
 
     def clean_fotos(self):
         fotos = self.cleaned_data.get("fotos") or []
@@ -156,6 +165,17 @@ class AnuncioForm(forms.ModelForm):
         else:
             cleaned_data["calle"] = ""
             cleaned_data["numero_casa"] = ""
+
+        # usar_numero_perfil only means anything when the user actually
+        # has a registered phone_number (the checkbox isn't even rendered
+        # otherwise, but a tampered submission could still set it); and
+        # the text field is disabled by JS while it's checked, so the
+        # profile number always wins over whatever a stale/tampered
+        # numero_telefono value says (MV4-b).
+        if not (self.user and self.user.phone_number):
+            cleaned_data["usar_numero_perfil"] = False
+        if cleaned_data.get("usar_numero_perfil"):
+            cleaned_data["numero_telefono"] = ""
 
         # Only applies to a brand-new Anuncio (MV3-g): editing an existing
         # one (#72 reuses this form) must not re-count it against its own

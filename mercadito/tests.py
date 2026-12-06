@@ -423,6 +423,36 @@ class AnuncioModelTests(TestCase):
         anuncio.proveedor.delete()
         self.assertFalse(Anuncio.objects.filter(pk=anuncio.pk).exists())
 
+    def test_whatsapp_url_is_empty_without_any_contact_number(self):
+        anuncio = create_anuncio(create_user("vecino"))
+        self.assertEqual(anuncio.whatsapp_url, "")
+
+    def test_whatsapp_url_uses_numero_telefono(self):
+        anuncio = create_anuncio(
+            create_user("vecino"), numero_telefono="8888-8888"
+        )
+        self.assertEqual(anuncio.whatsapp_url, "https://wa.me/88888888")
+
+    def test_whatsapp_url_uses_proveedores_profile_number(self):
+        proveedor = create_user("vecino", phone_number="8777-7777")
+        anuncio = create_anuncio(proveedor, usar_numero_perfil=True)
+        self.assertEqual(anuncio.whatsapp_url, "https://wa.me/87777777")
+
+    def test_whatsapp_url_prefers_profile_number_over_numero_telefono(self):
+        proveedor = create_user("vecino", phone_number="8777-7777")
+        anuncio = create_anuncio(
+            proveedor, usar_numero_perfil=True, numero_telefono="8888-8888"
+        )
+        self.assertEqual(anuncio.whatsapp_url, "https://wa.me/87777777")
+
+    def test_whatsapp_url_is_empty_when_profile_number_was_removed(self):
+        """usar_numero_perfil can outlive the proveedor's own phone_number
+        being cleared later (MV4-b) — the link just disappears rather than
+        falling back to a stale number."""
+        proveedor = create_user("vecino", phone_number="")
+        anuncio = create_anuncio(proveedor, usar_numero_perfil=True)
+        self.assertEqual(anuncio.whatsapp_url, "")
+
 
 class FotoAnuncioModelTests(TempMediaRootTestCase):
     def test_deleting_anuncio_deletes_fotos(self):
@@ -640,6 +670,35 @@ class DetalleAnuncioViewTests(TempMediaRootTestCase):
         response = self.client.get(self.url)
 
         self.assertNotContains(response, "detalle-anuncio__precio")
+
+    def test_omits_whatsapp_link_without_any_contact_number(self):
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, "Contactar por WhatsApp")
+
+    def test_shows_whatsapp_link_using_numero_telefono(self):
+        self.anuncio.numero_telefono = "8888-8888"
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "Contactar por WhatsApp")
+        self.assertContains(response, "https://wa.me/88888888")
+
+    def test_shows_whatsapp_link_using_profile_number(self):
+        self.proveedor.phone_number = "8777-7777"
+        self.proveedor.save()
+        self.anuncio.usar_numero_perfil = True
+        self.anuncio.save()
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "Contactar por WhatsApp")
+        self.assertContains(response, "https://wa.me/87777777")
 
     def test_shows_up_to_3_fotos_in_the_gallery(self):
         for i in range(3):
@@ -1015,6 +1074,52 @@ class PublicarAnuncioViewTests(TempMediaRootTestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Anuncio.objects.exists())
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_usar_numero_perfil_checkbox_hidden_without_a_profile_number(self):
+        self.client.force_login(self.proveedor)
+        response = self.client.get(self.url)
+        self.assertNotContains(response, "id_usar_numero_perfil")
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_usar_numero_perfil_checkbox_shown_with_a_profile_number(self):
+        self.proveedor.phone_number = "8888-8888"
+        self.proveedor.save()
+        self.client.force_login(self.proveedor)
+        response = self.client.get(self.url)
+        self.assertContains(response, "id_usar_numero_perfil")
+        self.assertContains(response, "Usar número de perfil: 8888-8888")
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_usar_numero_perfil_checked_saves_it_and_clears_numero_telefono(
+        self,
+    ):
+        self.proveedor.phone_number = "8888-8888"
+        self.proveedor.save()
+        response = self._post(
+            usar_numero_perfil=True, numero_telefono="7777-7777"
+        )
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        anuncio = Anuncio.objects.get(titulo="Bicicleta usada")
+        self.assertTrue(anuncio.usar_numero_perfil)
+        self.assertEqual(anuncio.numero_telefono, "")
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_numero_telefono_saved_when_usar_numero_perfil_unchecked(self):
+        response = self._post(numero_telefono="7777-7777")
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        anuncio = Anuncio.objects.get(titulo="Bicicleta usada")
+        self.assertFalse(anuncio.usar_numero_perfil)
+        self.assertEqual(anuncio.numero_telefono, "7777-7777")
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_usar_numero_perfil_ignored_without_a_profile_number(self):
+        # A tampered submission (the checkbox isn't even rendered without
+        # a profile number) must not save it as checked (MV4-b).
+        response = self._post(usar_numero_perfil=True)
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        anuncio = Anuncio.objects.get(titulo="Bicicleta usada")
+        self.assertFalse(anuncio.usar_numero_perfil)
 
     @override_settings(MERCADITO_ALPHA_ENABLED=True)
     def test_rejects_the_31st_published_anuncio(self):

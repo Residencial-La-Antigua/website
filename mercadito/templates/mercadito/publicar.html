@@ -71,6 +71,20 @@
       {{ form.fotos }}
       {{ form.fotos.errors }}
     </p>
+    <h2>Contactar por Teléfono (opcional)</h2>
+    {% if user.phone_number %}
+      <p class="form-checkbox">
+        {{ form.usar_numero_perfil }}
+        <label for="{{ form.usar_numero_perfil.id_for_label }}">{{ form.usar_numero_perfil.label }}</label>
+        {{ form.usar_numero_perfil.errors }}
+      </p>
+    {% endif %}
+    {# Disabled by static/js/mercadito.js while usar_numero_perfil is checked (MV4-b). #}
+    <p>
+      {{ form.numero_telefono.label_tag }}
+      {{ form.numero_telefono }}
+      {{ form.numero_telefono.errors }}
+    </p>
     <button type="submit" class="btn">Publicar</button>
   </form>
 </article>
