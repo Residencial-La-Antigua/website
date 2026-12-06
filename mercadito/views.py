@@ -30,25 +30,63 @@ class AlphaGatedMixin:
         return response
 
 
-class ListadoArticulosView(AlphaGatedMixin, LoginRequiredMixin, ListView):
-    """Home page of Mercadito de Vecinos (MV2-b): published, still-valid
-    Artículos as cards (MV1-a/b/c). Only reachable via the coded URL in
-    config/urls.py while the alpha isn't linked from the nav (#89).
+#: The listing page's category tabs (MV2-d), in display order. "todos" is a
+#: sentinel (not a real Anuncio.Categoria value) meaning no category filter.
+CATEGORIA_TABS = (
+    ("todos", "Todos"),
+    (Anuncio.Categoria.ARTICULO, "Artículos"),
+    (Anuncio.Categoria.SERVICIO, "Servicios"),
+    (Anuncio.Categoria.EVENTO, "Eventos"),
+)
 
-    Servicios/Eventos, category tabs and the empty-state message are later
-    tickets (MV2-c, MV2-d) — for now this always shows Artículos only."""
+
+class ListadoAnunciosView(AlphaGatedMixin, LoginRequiredMixin, ListView):
+    """Home page of Mercadito de Vecinos (MV2-b/c/d): published, still-valid
+    anuncios as cards (MV1-a/b/c), filterable by category tab via
+    ?categoria=. Only reachable via the coded URL in config/urls.py while
+    the alpha isn't linked from the nav (#89).
+
+    Artículos and Servicios sort newest-first (by fecha_verificacion, same
+    as publication order); Eventos sort by soonest fecha_evento first —
+    these two orders aren't comparable on one axis, so "Todos" falls back
+    to the newest-first order it shares with Artículo/Servicio."""
 
     template_name = "mercadito/listado.html"
     context_object_name = "anuncios"
     paginate_by = 12
 
+    def get_categoria_activa(self):
+        categoria = self.request.GET.get("categoria")
+        valores_validos = {valor for valor, _ in CATEGORIA_TABS}
+        return categoria if categoria in valores_validos else "todos"
+
     def get_queryset(self):
         hoy = timezone.now().date()
-        return Anuncio.objects.filter(
-            categoria=Anuncio.Categoria.ARTICULO,
-            estado=Anuncio.Estado.PUBLICADO,
-            fecha_vencimiento__gte=hoy,
-        ).order_by("-fecha_verificacion")
+        categoria_activa = self.get_categoria_activa()
+        queryset = Anuncio.objects.filter(
+            estado=Anuncio.Estado.PUBLICADO, fecha_vencimiento__gte=hoy
+        )
+        if categoria_activa == Anuncio.Categoria.EVENTO:
+            return queryset.filter(categoria=categoria_activa).order_by(
+                "fecha_evento"
+            )
+        if categoria_activa != "todos":
+            queryset = queryset.filter(categoria=categoria_activa)
+        return queryset.order_by("-fecha_verificacion")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        categoria_activa = self.get_categoria_activa()
+        context["categoria_activa"] = categoria_activa
+        context["tabs"] = [
+            {
+                "categoria": categoria,
+                "label": label,
+                "activa": categoria == categoria_activa,
+            }
+            for categoria, label in CATEGORIA_TABS
+        ]
+        return context
 
 
 class FotoAnuncioImageView(AlphaGatedMixin, LoginRequiredMixin, View):

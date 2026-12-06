@@ -108,7 +108,7 @@ class TempMediaRootTestCase(TestCase):
         super().tearDownClass()
 
 
-class ListadoArticulosViewTests(TestCase):
+class ListadoAnunciosViewTests(TestCase):
     def setUp(self):
         self.url = reverse("mercadito-listado")
 
@@ -137,7 +137,7 @@ class ListadoArticulosViewTests(TestCase):
 @override_settings(
     MERCADITO_ALPHA_ENABLED=True, STORAGES=_STORAGES_WITHOUT_MANIFEST
 )
-class ListadoArticulosRenderTests(TestCase):
+class ListadoAnunciosRenderTests(TestCase):
     """mercadito/listado.html (MV2-b) renders through {% extends "base.html" %},
     hence _STORAGES_WITHOUT_MANIFEST (see its own comment above)."""
 
@@ -151,7 +151,7 @@ class ListadoArticulosRenderTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["X-Robots-Tag"], "noindex, nofollow")
 
-    def test_only_lists_articulos(self):
+    def test_the_todos_tab_lists_every_categoria(self):
         create_anuncio(
             self.proveedor,
             categoria=Anuncio.Categoria.ARTICULO,
@@ -166,13 +166,135 @@ class ListadoArticulosRenderTests(TestCase):
             self.proveedor,
             categoria=Anuncio.Categoria.EVENTO,
             titulo="Bazar navideno",
+            fecha_evento=timezone.now().date(),
+            hora_evento=datetime.time(10, 0),
         )
 
         response = self.client.get(self.url)
 
         self.assertContains(response, "Bicicleta usada")
+        self.assertContains(response, "Jardineria a domicilio")
+        self.assertContains(response, "Bazar navideno")
+
+    def test_the_articulo_tab_only_lists_articulos(self):
+        create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.ARTICULO,
+            titulo="Bicicleta usada",
+        )
+        create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.SERVICIO,
+            titulo="Jardineria a domicilio",
+        )
+
+        response = self.client.get(self.url, {"categoria": "articulo"})
+
+        self.assertContains(response, "Bicicleta usada")
         self.assertNotContains(response, "Jardineria a domicilio")
-        self.assertNotContains(response, "Bazar navideno")
+
+    def test_the_servicio_tab_only_lists_servicios(self):
+        create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.ARTICULO,
+            titulo="Bicicleta usada",
+        )
+        create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.SERVICIO,
+            titulo="Jardineria a domicilio",
+        )
+
+        response = self.client.get(self.url, {"categoria": "servicio"})
+
+        self.assertContains(response, "Jardineria a domicilio")
+        self.assertNotContains(response, "Bicicleta usada")
+
+    def test_the_evento_tab_only_lists_eventos(self):
+        create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.ARTICULO,
+            titulo="Bicicleta usada",
+        )
+        create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.EVENTO,
+            titulo="Bazar navideno",
+            fecha_evento=timezone.now().date(),
+            hora_evento=datetime.time(10, 0),
+        )
+
+        response = self.client.get(self.url, {"categoria": "evento"})
+
+        self.assertContains(response, "Bazar navideno")
+        self.assertNotContains(response, "Bicicleta usada")
+
+    def test_an_invalid_categoria_falls_back_to_todos(self):
+        create_anuncio(self.proveedor, titulo="Bicicleta usada")
+
+        response = self.client.get(self.url, {"categoria": "no-existe"})
+
+        self.assertContains(response, "Bicicleta usada")
+
+    def test_articulos_and_servicios_sort_newest_first(self):
+        hoy = timezone.now().date()
+        create_anuncio(
+            self.proveedor, titulo="Mas antiguo", fecha_verificacion=hoy
+        )
+        create_anuncio(
+            self.proveedor,
+            titulo="Mas reciente",
+            fecha_verificacion=hoy + datetime.timedelta(days=1),
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertLess(
+            response.content.index(b"Mas reciente"),
+            response.content.index(b"Mas antiguo"),
+        )
+
+    def test_eventos_sort_by_soonest_fecha_evento_first(self):
+        hoy = timezone.now().date()
+        create_anuncio(
+            self.proveedor,
+            titulo="Evento lejano",
+            categoria=Anuncio.Categoria.EVENTO,
+            fecha_evento=hoy + datetime.timedelta(days=30),
+            hora_evento=datetime.time(10, 0),
+            fecha_vencimiento=hoy + datetime.timedelta(days=30),
+        )
+        create_anuncio(
+            self.proveedor,
+            titulo="Evento proximo",
+            categoria=Anuncio.Categoria.EVENTO,
+            fecha_evento=hoy + datetime.timedelta(days=1),
+            hora_evento=datetime.time(10, 0),
+            fecha_vencimiento=hoy + datetime.timedelta(days=1),
+        )
+
+        response = self.client.get(self.url, {"categoria": "evento"})
+
+        self.assertLess(
+            response.content.index(b"Evento proximo"),
+            response.content.index(b"Evento lejano"),
+        )
+
+    def test_shows_the_four_category_tabs(self):
+        response = self.client.get(self.url)
+
+        self.assertContains(response, ">Todos<")
+        self.assertContains(response, ">Artículos<")
+        self.assertContains(response, ">Servicios<")
+        self.assertContains(response, ">Eventos<")
+
+    def test_marks_the_active_tab(self):
+        response = self.client.get(self.url, {"categoria": "servicio"})
+
+        self.assertContains(
+            response, 'class="tab is-active" href="?categoria=servicio"'
+        )
+        self.assertContains(response, 'class="tab" href="?categoria=articulo"')
 
     def test_only_lists_anuncios_publicados(self):
         create_anuncio(self.proveedor, titulo="Vigente y publicado")
@@ -243,6 +365,18 @@ class ListadoArticulosRenderTests(TestCase):
 
         self.assertFalse(response.context["is_paginated"])
         self.assertNotContains(response, "pagination")
+
+    def test_pagination_links_preserve_the_active_categoria(self):
+        for i in range(13):
+            create_anuncio(
+                self.proveedor,
+                categoria=Anuncio.Categoria.SERVICIO,
+                titulo=f"Anuncio {i}",
+            )
+
+        response = self.client.get(self.url, {"categoria": "servicio"})
+
+        self.assertContains(response, "page=2&categoria=servicio")
 
     def test_shows_an_invitation_to_publish_when_there_are_no_anuncios(self):
         response = self.client.get(self.url)
