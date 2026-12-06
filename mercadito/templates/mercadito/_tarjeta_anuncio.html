@@ -1,6 +1,7 @@
 {% with foto=anuncio.foto_portada %}
 <article class="anuncio-card">
   <div class="anuncio-card__foto">
+    <span class="anuncio-card__badge">{{ anuncio.get_categoria_display }}</span>
     {% if foto %}
       <img
         src="{% url 'foto-anuncio-imagen' anuncio.id foto.id %}"
@@ -19,6 +20,11 @@
     {% endif %}
   </div>
   <div class="anuncio-card__body">
+    {% if anuncio.categoria == "evento" %}
+      <p class="anuncio-card__fecha-evento">
+        {{ anuncio.fecha_evento }} · {{ anuncio.hora_evento }}
+      </p>
+    {% endif %}
     <h3 class="anuncio-card__titulo">{{ anuncio.titulo }}</h3>
     {% if anuncio.precio %}
       <p class="anuncio-card__precio">{{ anuncio.precio }}</p>

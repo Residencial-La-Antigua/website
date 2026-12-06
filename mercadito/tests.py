@@ -862,3 +862,44 @@ class TarjetaAnuncioTemplateTests(TempMediaRootTestCase):
             reverse("foto-anuncio-imagen", args=[anuncio.id, primera.id]),
             html,
         )
+
+    def test_shows_a_categoria_badge(self):
+        for categoria, label in Anuncio.Categoria.choices:
+            with self.subTest(categoria=categoria):
+                anuncio = create_anuncio(self.proveedor, categoria=categoria)
+
+                html = self._render(anuncio)
+
+                self.assertIn(
+                    f'<span class="anuncio-card__badge">{label}</span>', html
+                )
+
+    def test_shows_fecha_y_hora_above_the_titulo_for_an_evento(self):
+        anuncio = create_anuncio(
+            self.proveedor,
+            categoria=Anuncio.Categoria.EVENTO,
+            fecha_evento=datetime.date(2026, 12, 25),
+            hora_evento=datetime.time(18, 0),
+        )
+
+        html = self._render(anuncio)
+
+        self.assertIn("anuncio-card__fecha-evento", html)
+        self.assertIn("25 de diciembre de 2026", html)
+        self.assertIn("18:00", html)
+        self.assertLess(
+            html.index("anuncio-card__fecha-evento"),
+            html.index("anuncio-card__titulo"),
+        )
+
+    def test_does_not_show_a_fecha_evento_line_for_articulo_or_servicio(self):
+        for categoria in (
+            Anuncio.Categoria.ARTICULO,
+            Anuncio.Categoria.SERVICIO,
+        ):
+            with self.subTest(categoria=categoria):
+                anuncio = create_anuncio(self.proveedor, categoria=categoria)
+
+                html = self._render(anuncio)
+
+                self.assertNotIn("anuncio-card__fecha-evento", html)

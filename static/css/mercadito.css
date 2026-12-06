@@ -9,8 +9,23 @@
 }
 
 .anuncio-card__foto {
+  position: relative;
   aspect-ratio: 4 / 3;
   background-color: var(--color-primary-pale);
+}
+
+.anuncio-card__badge {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  z-index: 1;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  box-shadow: var(--shadow);
 }
 
 .anuncio-card__foto img {
@@ -37,6 +52,13 @@
 
 .anuncio-card__body {
   padding: 1.25rem;
+}
+
+.anuncio-card__fecha-evento {
+  margin: 0 0 0.35rem;
+  color: var(--color-accent);
+  font-weight: 600;
+  font-size: 0.9rem;
 }
 
 .anuncio-card__titulo {
