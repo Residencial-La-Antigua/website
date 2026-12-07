@@ -17,21 +17,28 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  var categoriaSelect = document.getElementById('id_categoria');
+  var categoriaRadios = document.querySelectorAll('input[name="categoria"]');
   var fieldGroups = document.querySelectorAll('[data-categoria-fields]');
 
   function syncCategoriaFields() {
-    if (!categoriaSelect) return;
-    var selected = categoriaSelect.value;
+    if (!categoriaRadios.length) return;
+    var checked = document.querySelector('input[name="categoria"]:checked');
+    if (!checked) return;
+    var selected = checked.value;
     fieldGroups.forEach(function (group) {
       group.hidden = group.dataset.categoriaFields !== selected;
     });
   }
 
-  if (categoriaSelect) {
-    categoriaSelect.addEventListener('change', syncCategoriaFields);
-    syncCategoriaFields();
-  }
+  categoriaRadios.forEach(function (radio) {
+    radio.addEventListener('change', function () {
+      categoriaRadios.forEach(function (otro) {
+        otro.closest('.categoria-pill').classList.toggle('is-active', otro.checked);
+      });
+      syncCategoriaFields();
+    });
+  });
+  syncCategoriaFields();
 
   var incluirDireccion = document.getElementById('id_incluir_direccion');
   var direccionGroup = document.querySelector('[data-incluir-direccion-fields]');

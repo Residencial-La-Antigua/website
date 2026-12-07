@@ -66,6 +66,8 @@ class AnuncioForm(forms.ModelForm):
             "numero_telefono": "Número de teléfono",
         }
         widgets: ClassVar = {
+            # Rendered as pills, not a dropdown (_campos_anuncio.html).
+            "categoria": forms.RadioSelect,
             "descripcion": forms.Textarea(attrs={"maxlength": 200}),
             "fecha_evento": forms.DateInput(attrs={"type": "date"}),
             "hora_evento": forms.TimeInput(attrs={"type": "time"}),

@@ -1,7 +1,14 @@
 {# Shared by publicar.html/editar.html (MV5-b): fields up through incluir_direccion. fotos (publish-only) sits between this and _campos_contacto.html in publicar.html; editar.html goes straight to _campos_contacto.html instead. #}
 <p>
   {{ form.categoria.label_tag }}
-  {{ form.categoria }}
+  <div class="categoria-pills" role="radiogroup" aria-label="{{ form.categoria.label }}">
+    {% for radio in form.categoria %}
+      <label class="categoria-pill{% if radio.data.selected %} is-active{% endif %}">
+        {{ radio.tag }}
+        {{ radio.choice_label }}
+      </label>
+    {% endfor %}
+  </div>
   {{ form.categoria.errors }}
 </p>
 {# Shared by every category (Artículo, Servicio, Evento). #}
