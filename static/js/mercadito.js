@@ -55,10 +55,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
   var usarNumeroPerfil = document.getElementById('id_usar_numero_perfil');
   var numeroTelefono = document.getElementById('id_numero_telefono');
+  var numeroTelefonoGroup = document.querySelector('[data-usar-numero-perfil-fields]');
 
   function syncNumeroTelefono() {
     if (!usarNumeroPerfil || !numeroTelefono) return;
     numeroTelefono.disabled = usarNumeroPerfil.checked;
+    if (numeroTelefonoGroup) {
+      numeroTelefonoGroup.hidden = usarNumeroPerfil.checked;
+    }
   }
 
   if (usarNumeroPerfil && numeroTelefono) {

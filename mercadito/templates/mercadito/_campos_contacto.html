@@ -25,9 +25,11 @@
     {{ form.usar_numero_perfil.errors }}
   </p>
 {% endif %}
-{# Disabled by static/js/mercadito.js while usar_numero_perfil is checked (MV4-b). #}
-<p>
-  {{ form.numero_telefono.label_tag }}
-  {{ form.numero_telefono }}
-  {{ form.numero_telefono.errors }}
-</p>
+{# Hidden (and disabled) by static/js/mercadito.js while usar_numero_perfil is checked (MV4-b). #}
+<div data-usar-numero-perfil-fields>
+  <p>
+    {{ form.numero_telefono.label_tag }}
+    {{ form.numero_telefono }}
+    {{ form.numero_telefono.errors }}
+  </p>
+</div>
