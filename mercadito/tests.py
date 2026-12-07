@@ -1790,6 +1790,14 @@ class EditarAnuncioViewTests(TempMediaRootTestCase):
             descripcion="Bicicleta en buen estado",
             precio="₡50,000",
         )
+        # A real Artículo always has at least one foto by the time it
+        # reaches this view — PublicarAnuncioView requires it up front
+        # (clean_fotos) — so most of this class's edits (none of which
+        # are about fotos) need this to not trip that same requirement.
+        # Tests about fotos specifically override/build on this directly.
+        self.foto = FotoAnuncio.objects.create(
+            anuncio=self.anuncio, imagen=one_pixel_png()
+        )
         self.url = reverse("mercadito-editar", args=[self.anuncio.pk])
 
     def _post(self, **overrides):
@@ -1864,13 +1872,57 @@ class EditarAnuncioViewTests(TempMediaRootTestCase):
         self.assertEqual(form["calle"].value(), "Jade")
         self.assertEqual(form["numero_casa"].value(), "7")
 
-    def test_the_fotos_field_is_not_present(self):
+    def test_the_fotos_field_is_present_and_optional(self):
         self.client.force_login(self.proveedor)
 
         response = self.client.get(self.url)
 
-        self.assertNotIn("fotos", response.context["form"].fields)
-        self.assertNotContains(response, 'name="fotos"')
+        self.assertIn("fotos", response.context["form"].fields)
+        self.assertFalse(response.context["form"].fields["fotos"].required)
+        self.assertContains(response, 'name="fotos"')
+
+    def test_leaving_fotos_empty_keeps_the_existing_ones(self):
+        self._post()
+
+        self.assertEqual(self.anuncio.fotos.count(), 1)
+        self.assertEqual(self.anuncio.fotos.get(), self.foto)
+
+    def test_submitting_new_fotos_replaces_the_existing_ones(self):
+        nueva = one_pixel_png()
+
+        self._post(fotos=[nueva])
+
+        self.assertEqual(self.anuncio.fotos.count(), 1)
+        self.assertNotEqual(self.anuncio.fotos.get().pk, self.foto.pk)
+
+    def test_articulo_without_any_existing_foto_still_requires_one(self):
+        self.foto.delete()
+
+        response = self._post()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Agregá al menos una foto.")
+
+    def test_articulo_with_an_existing_foto_does_not_require_a_new_upload(self):
+        response = self._post()
+
+        self.assertRedirects(
+            response,
+            reverse("mercadito-detalle", args=[self.anuncio.pk]),
+            fetch_redirect_response=False,
+        )
+
+    def test_rejects_more_than_max_fotos(self):
+        fotos = [
+            one_pixel_png()
+            for _ in range(FotoAnuncio.MAX_FOTOS_POR_ANUNCIO + 1)
+        ]
+
+        response = self._post(fotos=fotos)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "como máximo")
+        self.assertEqual(self.anuncio.fotos.count(), 1)
 
     def test_can_edit_titulo_descripcion_and_precio(self):
         response = self._post()
@@ -2318,7 +2370,7 @@ class VerificarAnuncioViewTests(TestCase):
         self.assertIn("volvió a publicarse", str(messages_list[0]))
 
 
-class AnuncioFormLimitTests(TestCase):
+class AnuncioFormLimitTests(TempMediaRootTestCase):
     def test_editing_an_existing_anuncio_does_not_count_against_its_own_limit(
         self,
     ):
@@ -2326,6 +2378,12 @@ class AnuncioFormLimitTests(TestCase):
         for i in range(30):
             create_anuncio(proveedor, titulo=f"Anuncio {i}")
         existente = Anuncio.objects.first()
+        # A real Artículo always has a foto by the time it's edited
+        # (PublicarAnuncioView requires one up front); without it, the
+        # disabled categoria field keeps cleaned_data["categoria"] at its
+        # original ARTICULO regardless of the SERVICIO posted below, and
+        # clean_fotos would otherwise reject this unrelated test.
+        FotoAnuncio.objects.create(anuncio=existente, imagen=one_pixel_png())
 
         form = AnuncioForm(
             data={

@@ -337,8 +337,10 @@ class PublicarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, FormView):
 class EditarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, UpdateView):
     """Edit form for an existing Anuncio (MV5-b): the same AnuncioForm as
     publishing, bound to an instance instead. AnuncioForm.__init__ locks
-    categoría (disabled, so a tampered POST can't change it either) and
-    drops fotos entirely while editing — both out of this ticket's scope.
+    categoría (disabled, so a tampered POST can't change it either); fotos
+    stays editable, but a plain file input can't show what's already
+    there, so submitting any files replaces the whole existing set rather
+    than adding to it — see form_valid and AnuncioForm.clean_fotos.
 
     fecha_verificacion/fecha_vencimiento are untouched by an edit: they
     were never AnuncioForm fields, so ModelForm.save() leaves them as
@@ -360,6 +362,20 @@ class EditarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, UpdateView):
         kwargs = super().get_form_kwargs()
         kwargs["user"] = self.request.user
         return kwargs
+
+    def form_valid(self, form):
+        fotos = form.cleaned_data["fotos"]
+        with transaction.atomic():
+            response = super().form_valid(form)
+            # Empty submission (the common case) means "leave the fotos
+            # alone" — only touch them when something was actually
+            # uploaded, replacing the old set wholesale (see class
+            # docstring).
+            if fotos:
+                self.object.fotos.all().delete()
+                for foto in fotos:
+                    FotoAnuncio.objects.create(anuncio=self.object, imagen=foto)
+        return response
 
     def get_success_url(self):
         messages.success(self.request, "Tu anuncio fue actualizado.")

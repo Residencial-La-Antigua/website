@@ -10,7 +10,7 @@
 {% block content %}
 <article class="card">
   <h1>Editar anuncio</h1>
-  <form method="post" id="editar-anuncio-form">
+  <form method="post" enctype="multipart/form-data" id="editar-anuncio-form">
     {% csrf_token %}
     {{ form.non_field_errors }}
     {% include "mercadito/_campos_anuncio.html" %}

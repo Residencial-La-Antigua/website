@@ -1,4 +1,4 @@
-{# Shared by publicar.html/editar.html (MV5-b): categoria through the evento-only fields. fotos (publish-only) sits between this and _campos_contacto.html in publicar.html; editar.html goes straight to _campos_contacto.html instead. #}
+{# Shared by publicar.html/editar.html (MV5-b): categoria through the evento-only fields. #}
 <p>
   {{ form.categoria.label_tag }}
   <div class="categoria-pills" role="radiogroup" aria-label="{{ form.categoria.label }}">
@@ -21,6 +21,12 @@
   {{ form.descripcion.label_tag }}
   {{ form.descripcion }}
   {{ form.descripcion.errors }}
+</p>
+<p>
+  {{ form.fotos.label_tag }}
+  {{ form.fotos }}
+  <span class="helptext">Formato debe ser JPEG, PNG o WebP. Máximo 5 MB por foto. La primera foto será la portada del anuncio.</span>
+  {{ form.fotos.errors }}
 </p>
 <p>
   {{ form.precio.label_tag }}

@@ -14,11 +14,6 @@
     {% csrf_token %}
     {{ form.non_field_errors }}
     {% include "mercadito/_campos_anuncio.html" %}
-    <p>
-      {{ form.fotos.label_tag }}
-      {{ form.fotos }}
-      {{ form.fotos.errors }}
-    </p>
     {% include "mercadito/_campos_contacto.html" %}
     <button type="submit" class="btn">Publicar</button>
   </form>

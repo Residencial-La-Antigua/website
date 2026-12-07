@@ -102,18 +102,27 @@ class AnuncioForm(forms.ModelForm):
             ].label = f"Usar número de perfil: {user.phone_number}"
         # Editing (MV5-b) locks categoría (disabled, not just readonly —
         # Django then ignores whatever the POST says and keeps the
-        # instance's own value) and drops fotos entirely: changing an
-        # anuncio's photos after the fact is out of this ticket's scope.
+        # instance's own value).
         if self.instance.pk:
             self.fields["categoria"].disabled = True
-            del self.fields["fotos"]
+            # Leaving this empty keeps the anuncio's current fotos as-is
+            # (EditarAnuncioView.form_valid); submitting any files replaces
+            # the whole existing set, since a plain file input can't show
+            # what's already there for the provider to pick from.
+            self.fields["fotos"].label = "Fotos (dejar vacío para no cambiar)"
 
     def clean_fotos(self):
         fotos = self.cleaned_data.get("fotos") or []
         # Only Artículo requires at least one foto (MV3-c); Servicio's and
-        # Evento's are optional (MV3-d, MV3-e).
-        if not fotos and self.cleaned_data.get("categoria") == (
-            Anuncio.Categoria.ARTICULO
+        # Evento's are optional (MV3-d, MV3-e). On an edit with no new
+        # upload, the anuncio's existing fotos (left untouched) already
+        # satisfy this — only a brand-new anuncio, or one being stripped
+        # of all its fotos, must supply at least one here.
+        sigue_teniendo_fotos = self.instance.pk and self.instance.fotos.exists()
+        if (
+            not fotos
+            and not sigue_teniendo_fotos
+            and self.cleaned_data.get("categoria") == Anuncio.Categoria.ARTICULO
         ):
             raise ValidationError(
                 "Agregá al menos una foto.", code="fotos_requeridas"
