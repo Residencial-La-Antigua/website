@@ -28,6 +28,9 @@
   <span class="helptext">Formato debe ser JPEG, PNG o WebP. Máximo 5 MB por foto. La primera foto será la portada del anuncio.</span>
   {{ form.fotos.errors }}
 </p>
+{# Cumulative preview of the fotos input's selection, filled in by mercadito.js (MV3-i); empty and inert without JS. #}
+<ul class="foto-preview-list" id="foto-preview-list"></ul>
+<p class="foto-preview-error" id="foto-preview-error" hidden></p>
 <p>
   {{ form.precio.label_tag }}
   {{ form.precio }}

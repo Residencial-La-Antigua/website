@@ -40,6 +40,11 @@ class AnuncioForm(forms.ModelForm):
         label="Fotos",
         required=False,
         validators=[validate_foto_anuncio_size, validate_foto_anuncio_format],
+        # Read by static/js/mercadito.js (MV3-i) to cap the client-side
+        # cumulative preview at the same limit clean_fotos enforces below.
+        widget=MultipleFileInput(
+            attrs={"data-max-fotos": FotoAnuncio.MAX_FOTOS_POR_ANUNCIO}
+        ),
     )
 
     class Meta:

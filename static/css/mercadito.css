@@ -520,7 +520,9 @@ span.page-btn[aria-disabled='true'] {
   cursor: pointer;
   background-color: transparent;
   color: var(--color-error-text);
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .btn-danger:hover {
@@ -635,11 +637,69 @@ span.page-btn[aria-disabled='true'] {
   cursor: pointer;
   font-family: inherit;
   flex-shrink: 0;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .btn-verify:hover {
   background-color: var(--color-primary);
   border-color: var(--color-primary);
   color: #fff;
+}
+
+.foto-preview-list {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+}
+
+.foto-preview-list:empty {
+  display: none;
+}
+
+.foto-preview-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  width: 90px;
+}
+
+.foto-preview-item__thumb {
+  width: 90px;
+  height: 68px;
+  border-radius: 6px;
+  object-fit: cover;
+  background-color: var(--color-primary-pale);
+}
+
+.foto-preview-item__nombre {
+  width: 100%;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.foto-preview-item__quitar {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-error-text);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 0;
+}
+
+.foto-preview-error {
+  margin: 0.4rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-error-text);
 }

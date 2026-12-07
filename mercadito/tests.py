@@ -2422,6 +2422,43 @@ class AnuncioFormLimitTests(TempMediaRootTestCase):
         self.assertTrue(form.is_valid(), form.errors)
 
 
+@override_settings(STORAGES=_STORAGES_WITHOUT_MANIFEST)
+class FotoPreviewTests(TempMediaRootTestCase):
+    """MV3-i: the cumulative client-side preview itself is JS (static/js/
+    mercadito.js), verified by hand via the run-website skill — these just
+    pin the server-rendered scaffolding it depends on."""
+
+    def test_fotos_widget_carries_the_max_fotos_limit(self):
+        form = AnuncioForm()
+
+        self.assertEqual(
+            form.fields["fotos"].widget.attrs["data-max-fotos"],
+            FotoAnuncio.MAX_FOTOS_POR_ANUNCIO,
+        )
+
+    def test_publicar_page_renders_the_preview_placeholders(self):
+        proveedor = create_user("vecino")
+        self.client.force_login(proveedor)
+
+        response = self.client.get(reverse("mercadito-publicar"))
+
+        self.assertContains(response, 'id="foto-preview-list"')
+        self.assertContains(response, 'id="foto-preview-error"')
+
+    def test_editar_page_renders_the_preview_placeholders(self):
+        proveedor = create_user("vecino")
+        anuncio = create_anuncio(proveedor)
+        FotoAnuncio.objects.create(anuncio=anuncio, imagen=one_pixel_png())
+        self.client.force_login(proveedor)
+
+        response = self.client.get(
+            reverse("mercadito-editar", args=[anuncio.pk])
+        )
+
+        self.assertContains(response, 'id="foto-preview-list"')
+        self.assertContains(response, 'id="foto-preview-error"')
+
+
 class ReporteAnuncioModelTests(TestCase):
     def test_same_user_cannot_report_the_same_anuncio_twice(self):
         anuncio = create_anuncio(create_user("vecino"))
