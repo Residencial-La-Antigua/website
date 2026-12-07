@@ -130,8 +130,14 @@ class Anuncio(models.Model):
         within settings.DIAS_GRACIA_VENCIDO of it — past that, MV5-e's
         vencer_anuncios archives it for good and this stops applying.
         Eventos never need this: they have no periodic re-verification
-        at all (MV3-e), just their own fecha_evento."""
+        at all (MV3-e), just their own fecha_evento. fecha_vencimiento is
+        nullable at the DB level (e.g. a row created directly through
+        Django admin, which doesn't require it); every real Artículo/
+        Servicio always has one set by the time it's publicado or
+        vencido, but this guards against that bad-data case anyway."""
         if self.categoria == self.Categoria.EVENTO:
+            return False
+        if self.fecha_vencimiento is None:
             return False
         hoy = timezone.now().date()
         if self.estado == self.Estado.PUBLICADO:

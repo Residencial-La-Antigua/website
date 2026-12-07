@@ -479,6 +479,26 @@ class MisAnunciosViewTests(TestCase):
 
         self.assertContains(response, "Bicicleta usada")
 
+    def test_renders_without_crashing_for_an_anuncio_with_no_fecha_vencimiento(
+        self,
+    ):
+        # Reproduces a production 500: a publicado Artículo/Servicio with
+        # fecha_vencimiento=None (possible via Django admin, which
+        # doesn't require it even though a real publish/reactivate
+        # always sets one) made necesita_verificacion crash while
+        # rendering this page's "Sigue disponible" banner.
+        create_anuncio(
+            self.proveedor,
+            titulo="Bicicleta sin fecha de vencimiento",
+            estado=Anuncio.Estado.PUBLICADO,
+            fecha_vencimiento=None,
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Bicicleta sin fecha de vencimiento")
+
     def test_only_shows_the_requesting_users_own_anuncios(self):
         create_anuncio(self.proveedor, titulo="Mi bicicleta")
         otro_vecino = create_user("otro_vecino")
@@ -821,6 +841,30 @@ class AnuncioModelTests(TestCase):
     def test_necesita_verificacion_false_for_oculto_reportes(self):
         anuncio = create_anuncio(
             create_user("vecino"), estado=Anuncio.Estado.OCULTO_REPORTES
+        )
+        self.assertFalse(anuncio.necesita_verificacion)
+
+    def test_necesita_verificacion_false_when_publicado_with_no_fecha_vencimiento(
+        self,
+    ):
+        # fecha_vencimiento is nullable at the DB level (e.g. a row
+        # created directly through Django admin, which doesn't require
+        # it); this must not crash even though a real publish/reactivate
+        # always sets one.
+        anuncio = create_anuncio(
+            create_user("vecino"),
+            estado=Anuncio.Estado.PUBLICADO,
+            fecha_vencimiento=None,
+        )
+        self.assertFalse(anuncio.necesita_verificacion)
+
+    def test_necesita_verificacion_false_when_vencido_with_no_fecha_vencimiento(
+        self,
+    ):
+        anuncio = create_anuncio(
+            create_user("vecino"),
+            estado=Anuncio.Estado.VENCIDO,
+            fecha_vencimiento=None,
         )
         self.assertFalse(anuncio.necesita_verificacion)
 
