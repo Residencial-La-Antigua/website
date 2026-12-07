@@ -61,7 +61,7 @@ class AnuncioForm(forms.ModelForm):
         labels: ClassVar = {
             # Generic enough to cover both an item's price and an event's
             # cost, so it doesn't need to change per category (MV3-e).
-            "precio": "Precio o costo",
+            "precio": "Precio o costo (opcional)",
             "incluir_direccion": "Incluir dirección de mi casa",
             "numero_telefono": "Número de teléfono",
         }
