@@ -1,5 +1,23 @@
 {# Shared by publicar.html/editar.html (MV5-b): the "Contactar por Teléfono" section (MV4-b). #}
 <h2>Cómo contactarme (opcional)</h2>
+<p class="form-checkbox">
+  {{ form.incluir_direccion }}
+  {{ form.incluir_direccion.label_tag }}
+  {{ form.incluir_direccion.errors }}
+</p>
+{# Only shown while incluir_direccion is checked (MV3-f), toggled by static/js/mercadito.js. #}
+<div data-incluir-direccion-fields>
+  <p>
+    {{ form.calle.label_tag }}
+    {{ form.calle }}
+    {{ form.calle.errors }}
+  </p>
+  <p>
+    {{ form.numero_casa.label_tag }}
+    {{ form.numero_casa }}
+    {{ form.numero_casa.errors }}
+  </p>
+</div>
 {% if user.phone_number %}
   <p class="form-checkbox">
     {{ form.usar_numero_perfil }}

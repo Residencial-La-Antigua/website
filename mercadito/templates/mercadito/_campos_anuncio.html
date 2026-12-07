@@ -1,4 +1,4 @@
-{# Shared by publicar.html/editar.html (MV5-b): fields up through incluir_direccion. fotos (publish-only) sits between this and _campos_contacto.html in publicar.html; editar.html goes straight to _campos_contacto.html instead. #}
+{# Shared by publicar.html/editar.html (MV5-b): categoria through the evento-only fields. fotos (publish-only) sits between this and _campos_contacto.html in publicar.html; editar.html goes straight to _campos_contacto.html instead. #}
 <p>
   {{ form.categoria.label_tag }}
   <div class="categoria-pills" role="radiogroup" aria-label="{{ form.categoria.label }}">
@@ -43,23 +43,5 @@
     {{ form.lugar_evento.label_tag }}
     {{ form.lugar_evento }}
     {{ form.lugar_evento.errors }}
-  </p>
-</div>
-<p class="form-checkbox">
-  {{ form.incluir_direccion }}
-  {{ form.incluir_direccion.label_tag }}
-  {{ form.incluir_direccion.errors }}
-</p>
-{# Only shown while incluir_direccion is checked (MV3-f), toggled by static/js/mercadito.js. #}
-<div data-incluir-direccion-fields>
-  <p>
-    {{ form.calle.label_tag }}
-    {{ form.calle }}
-    {{ form.calle.errors }}
-  </p>
-  <p>
-    {{ form.numero_casa.label_tag }}
-    {{ form.numero_casa }}
-    {{ form.numero_casa.errors }}
   </p>
 </div>
