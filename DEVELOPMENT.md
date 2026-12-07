@@ -75,6 +75,13 @@ Para no contaminar las estadísticas durante el desarrollo o pruebas locales, ha
 
 - **Backend:** Django
 
+## Desarrollo Local para Mercadito de Vecinos
+
+Esta funcionalidad se encuentra en alpha así que todavía no tiene un enlace en la navegación. La única manera de accesar esta funcionalidad es directamente por medio de su URL:
+
+- La URL es `/mercadito-<MERCADITO_ALPHA_URL_TOKEN>/`. En desarrollo, el valor de `MERCADITO_ALPHA_URL_TOKEN` es `dev-alpha` por defecto. De esta forma se puede ingresar al Mercadito por medio de `/mercadito-dev-alpha/`. También puede asignarse un valor para `MERCADITO_ALPHA_URL_TOKEN` distinto en `.env`.
+- Las fotos de los anuncios (`FotoAnuncio`) se guardan en disco local automáticamente en desarrollo — no hace falta configurar un bucket externo (`ANUNCIOS_BUCKET_NAME`) salvo que se quiera probar esa integración específicamente.
+
 ## TODO
 
 ### Para ambiente de producción
