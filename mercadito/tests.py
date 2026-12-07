@@ -97,6 +97,18 @@ def make_png(width, height):
     )
 
 
+def make_mpo(width, height):
+    """An iPhone Portrait-mode-style JPEG: two embedded frames, which
+    makes Pillow report its format as "MPO" instead of "JPEG"."""
+    buffer = io.BytesIO()
+    primera = PILImage.new("RGB", (width, height), color="red")
+    segunda = PILImage.new("RGB", (width, height), color="blue")
+    primera.save(buffer, format="MPO", save_all=True, append_images=[segunda])
+    return SimpleUploadedFile(
+        "foto.jpeg", buffer.getvalue(), content_type="image/jpeg"
+    )
+
+
 class TempMediaRootTestCase(TestCase):
     """Base for tests that save a FotoAnuncio and so write a real file via
     FileSystemStorage; MEDIA_ROOT is overridden to a throwaway temp dir so
@@ -900,6 +912,11 @@ class FotoAnuncioValidatorTests(TestCase):
     def test_accepts_a_real_image(self):
         validate_foto_anuncio_format(one_pixel_png())
 
+    def test_accepts_an_iphone_portrait_mode_mpo_photo(self):
+        # Pillow reports these as format "MPO", not "JPEG" (see
+        # make_mpo's docstring) — a real photo must still pass.
+        validate_foto_anuncio_format(make_mpo(100, 50))
+
     def test_rejects_files_over_5mb(self):
         demasiado_grande = SimpleUploadedFile(
             "foto.png",
@@ -925,6 +942,12 @@ class ResizeFotoAnuncioTests(TestCase):
     def test_does_not_upscale_small_images(self):
         resized = resize_foto_anuncio(make_png(100, 50))
         with PILImage.open(resized) as img:
+            self.assertEqual(img.size, (100, 50))
+
+    def test_saves_an_mpo_photo_as_plain_jpeg(self):
+        resized = resize_foto_anuncio(make_mpo(100, 50))
+        with PILImage.open(resized) as img:
+            self.assertEqual(img.format, "JPEG")
             self.assertEqual(img.size, (100, 50))
 
 

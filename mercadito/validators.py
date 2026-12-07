@@ -27,6 +27,14 @@ def validate_foto_anuncio_format(imagen):
     finally:
         imagen.seek(0)
 
+    # iPhone Portrait-mode photos are saved as MPO — a JPEG with an extra
+    # embedded frame for depth data — which makes Pillow report the
+    # container as "MPO" instead of "JPEG", even though it's an ordinary
+    # photo. resize_foto_anuncio keeps only the first frame and re-encodes
+    # it as plain JPEG regardless, so it's treated as one here too.
+    if formato == "MPO":
+        formato = "JPEG"
+
     if formato not in ALLOWED_FOTO_ANUNCIO_FORMATS:
         raise ValidationError(
             "Formato de imagen no permitido. Usá JPEG, PNG o WebP.",

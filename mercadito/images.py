@@ -12,6 +12,11 @@ def resize_foto_anuncio(imagen):
     A no-op for images already within that bound, but still re-encodes."""
     with Image.open(imagen) as img:
         formato = img.format
+        # MPO (iPhone Portrait-mode JPEGs with an embedded depth frame)
+        # only has read support in Pillow; re-saving keeps just this
+        # first frame, so store it as what it actually is: plain JPEG.
+        if formato == "MPO":
+            formato = "JPEG"
         if formato == "JPEG" and img.mode != "RGB":
             img = img.convert("RGB")
         img.thumbnail(
