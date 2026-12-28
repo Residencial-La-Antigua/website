@@ -10,10 +10,12 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.views import View
 from django.views.generic import DetailView, FormView, ListView, UpdateView
+from PIL import Image
 
 from .dates import add_months
 from .forms import AnuncioForm
 from .models import Anuncio, FotoAnuncio, ReporteAnuncio
+from .validators import FOTO_ANUNCIO_FORMAT_CONTENT_TYPES
 
 
 class AlphaGatedMixin:
@@ -202,13 +204,43 @@ class FotoAnuncioImageView(AlphaGatedMixin, LoginRequiredMixin, View):
     Photos are deliberately not exposed under /media/ (see MEDIA_ROOT in
     config/settings.py, and MV3-b's acceptance criteria): this view is the
     only way to fetch one, gated the same way as the rest of the mercadito
-    (see MV2-a). It does not restrict by the photo's anuncio's estado or
-    ownership — any logged-in resident can view any anuncio's photos, same
-    as the public listing/detail pages will."""
+    (see MV2-a). Visibility follows the same rule as DetalleAnuncioView:
+    a non-published anuncio's photos 404 for anyone but its own proveedor
+    or staff, so this endpoint can't be used as a side channel around that
+    page's "don't leak existence" gating."""
 
     def get(self, request, anuncio_id, pk):
-        foto = get_object_or_404(FotoAnuncio, pk=pk, anuncio_id=anuncio_id)
-        return FileResponse(foto.imagen.open("rb"))
+        foto = get_object_or_404(
+            FotoAnuncio.objects.select_related("anuncio"),
+            pk=pk,
+            anuncio_id=anuncio_id,
+        )
+        anuncio = foto.anuncio
+        es_propio_o_staff = (
+            request.user == anuncio.proveedor or request.user.is_staff
+        )
+        if anuncio.estado != Anuncio.Estado.PUBLICADO and not es_propio_o_staff:
+            raise Http404
+
+        # Content-Type is never guessed from the stored filename: even
+        # though resize_foto_anuncio names new fotos from their verified
+        # format (not the originally uploaded, attacker-controlled name),
+        # trusting the name here would still be one less layer against a
+        # mismatched Content-Type being used to serve a browser-sniffable
+        # response (e.g. as text/html) for whatever bytes are stored.
+        with Image.open(foto.imagen) as img:
+            formato = "JPEG" if img.format == "MPO" else img.format
+        content_type = FOTO_ANUNCIO_FORMAT_CONTENT_TYPES.get(formato)
+        if content_type is None:
+            raise Http404
+        foto.imagen.seek(0)
+
+        response = FileResponse(
+            foto.imagen.open("rb"), content_type=content_type
+        )
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+        return response
 
 
 class ReportarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, View):
@@ -223,12 +255,23 @@ class ReportarAnuncioView(AlphaGatedMixin, LoginRequiredMixin, View):
     settings.REPORTES_PARA_OCULTAR distinct reports flips the anuncio to
     oculto_reportes, same as any other non-publicado estado — it then
     stops appearing in the listing and 404s for anyone but its own
-    proveedor or staff (DetalleAnuncioView.get_object)."""
+    proveedor or staff (DetalleAnuncioView.get_object).
+
+    Only a currently publicado anuncio can be reported at all: besides
+    matching that same "don't leak existence" rule for anything else
+    (an archivado/vencido/oculto_reportes one 404s here too, instead of
+    being reportable by pk alone), this also protects the estado write
+    below — without it, reporting a non-publicado anuncio past the
+    threshold would silently stomp its real estado (e.g. archivado)
+    with oculto_reportes, breaking the invariant Anuncio.puede_reactivarse
+    relies on (see mercadito_mis_anuncios memory)."""
 
     def post(self, request, pk):
         with transaction.atomic():
             anuncio = get_object_or_404(
-                Anuncio.objects.select_for_update(), pk=pk
+                Anuncio.objects.select_for_update(),
+                pk=pk,
+                estado=Anuncio.Estado.PUBLICADO,
             )
             if anuncio.proveedor == request.user:
                 raise Http404

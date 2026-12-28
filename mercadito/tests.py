@@ -6,6 +6,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
 from django.template.loader import render_to_string
@@ -994,6 +995,20 @@ class ResizeFotoAnuncioTests(TestCase):
             self.assertEqual(img.format, "JPEG")
             self.assertEqual(img.size, (100, 50))
 
+    def test_names_the_file_from_the_verified_format_not_the_upload(self):
+        # A real PNG, but uploaded under a filename/content_type crafted to
+        # look like something else — the stored name must come from the
+        # format Pillow actually verified, never from this.
+        disfrazada = SimpleUploadedFile(
+            "parece-un-script.html",
+            make_png(10, 10).read(),
+            content_type="text/html",
+        )
+
+        resized = resize_foto_anuncio(disfrazada)
+
+        self.assertRegex(resized.name, r"^[0-9a-f]{32}\.png$")
+
 
 class FotoAnuncioImageViewTests(TempMediaRootTestCase):
     def setUp(self):
@@ -1045,6 +1060,54 @@ class FotoAnuncioImageViewTests(TempMediaRootTestCase):
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 404)
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_404_for_a_stranger_when_the_anuncio_is_not_published(self):
+        self.anuncio.estado = Anuncio.Estado.ARCHIVADO
+        self.anuncio.save(update_fields=["estado"])
+        self.client.force_login(create_user("otro_vecino"))
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 404)
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_owner_can_still_view_photos_of_their_own_unpublished_anuncio(self):
+        self.anuncio.estado = Anuncio.Estado.ARCHIVADO
+        self.anuncio.save(update_fields=["estado"])
+        self.client.force_login(self.proveedor)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_staff_can_view_photos_of_any_unpublished_anuncio(self):
+        self.anuncio.estado = Anuncio.Estado.ARCHIVADO
+        self.anuncio.save(update_fields=["estado"])
+        self.client.force_login(create_superuser("staff_vecinal"))
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+
+    @override_settings(MERCADITO_ALPHA_ENABLED=True)
+    def test_content_type_reflects_verified_format_even_if_the_stored_name_lies(
+        self,
+    ):
+        # Simulates a row whose stored filename doesn't match its real
+        # content (e.g. predating the resize_foto_anuncio fix, or any
+        # future bypass of it) — Content-Type must still come out right.
+        self.foto.imagen.save(
+            "parece-html.html", ContentFile(_ONE_PIXEL_PNG_BYTES), save=True
+        )
+        self.client.force_login(create_user("otro_vecino"))
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertEqual(response["X-Content-Type-Options"], "nosniff")
 
 
 @override_settings(
@@ -1410,6 +1473,16 @@ class ReportarAnuncioViewTests(TempMediaRootTestCase):
 
     def test_cannot_report_own_anuncio(self):
         self.client.force_login(self.proveedor)
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(ReporteAnuncio.objects.exists())
+
+    def test_404_for_a_non_published_anuncio(self):
+        self.anuncio.estado = Anuncio.Estado.ARCHIVADO
+        self.anuncio.save(update_fields=["estado"])
+        self.client.force_login(self.otro_vecino)
 
         response = self.client.post(self.url)
 
