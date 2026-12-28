@@ -15,7 +15,7 @@ from PIL import Image
 from .dates import add_months
 from .forms import AnuncioForm
 from .models import Anuncio, FotoAnuncio, ReporteAnuncio
-from .validators import FOTO_ANUNCIO_FORMAT_CONTENT_TYPES
+from .validators import FOTO_ANUNCIO_FORMATS
 
 
 class AlphaGatedMixin:
@@ -230,13 +230,13 @@ class FotoAnuncioImageView(AlphaGatedMixin, LoginRequiredMixin, View):
         # response (e.g. as text/html) for whatever bytes are stored.
         with Image.open(foto.imagen) as img:
             formato = "JPEG" if img.format == "MPO" else img.format
-        content_type = FOTO_ANUNCIO_FORMAT_CONTENT_TYPES.get(formato)
-        if content_type is None:
+        formato_info = FOTO_ANUNCIO_FORMATS.get(formato)
+        if formato_info is None:
             raise Http404
         foto.imagen.seek(0)
 
         response = FileResponse(
-            foto.imagen.open("rb"), content_type=content_type
+            foto.imagen.open("rb"), content_type=formato_info.content_type
         )
         response["X-Content-Type-Options"] = "nosniff"
         response["Content-Security-Policy"] = "default-src 'none'; sandbox"

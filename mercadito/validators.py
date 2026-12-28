@@ -1,19 +1,28 @@
+from typing import NamedTuple
+
 from django.core.exceptions import ValidationError
 from PIL import Image, UnidentifiedImageError
 
 MAX_FOTO_ANUNCIO_SIZE_BYTES = 5 * 1024 * 1024
-ALLOWED_FOTO_ANUNCIO_FORMATS = {"JPEG", "PNG", "WEBP"}
 
-#: Extension to store/serve a foto under, keyed by its *verified* Pillow
-#: format — never the extension of the originally uploaded filename, which
-#: is attacker-controlled (see mercadito/images.py's resize_foto_anuncio and
-#: FotoAnuncioImageView).
-FOTO_ANUNCIO_FORMAT_EXTENSIONS = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
-FOTO_ANUNCIO_FORMAT_CONTENT_TYPES = {
-    "JPEG": "image/jpeg",
-    "PNG": "image/png",
-    "WEBP": "image/webp",
+
+class FotoAnuncioFormat(NamedTuple):
+    extension: str
+    content_type: str
+
+
+#: The only Pillow formats a foto may be, each with the extension/
+#: Content-Type to store/serve it under — keyed by its *verified* format,
+#: never the originally uploaded filename, which is attacker-controlled
+#: (see mercadito/images.py's resize_foto_anuncio and FotoAnuncioImageView).
+#: One dict so adding/removing an allowed format can't update one mapping
+#: and forget another.
+FOTO_ANUNCIO_FORMATS = {
+    "JPEG": FotoAnuncioFormat("jpg", "image/jpeg"),
+    "PNG": FotoAnuncioFormat("png", "image/png"),
+    "WEBP": FotoAnuncioFormat("webp", "image/webp"),
 }
+ALLOWED_FOTO_ANUNCIO_FORMATS = FOTO_ANUNCIO_FORMATS.keys()
 
 
 def validate_foto_anuncio_size(imagen):

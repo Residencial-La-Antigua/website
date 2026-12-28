@@ -4,7 +4,7 @@ import uuid
 from django.core.files.base import ContentFile
 from PIL import Image
 
-from .validators import FOTO_ANUNCIO_FORMAT_EXTENSIONS
+from .validators import FOTO_ANUNCIO_FORMATS
 
 FOTO_ANUNCIO_MAX_DIMENSION_PX = 1200
 
@@ -39,5 +39,5 @@ def resize_foto_anuncio(imagen):
         img.info = {}
         buffer = io.BytesIO()
         img.save(buffer, format=formato)
-    nombre = f"{uuid.uuid4().hex}.{FOTO_ANUNCIO_FORMAT_EXTENSIONS[formato]}"
+    nombre = f"{uuid.uuid4().hex}.{FOTO_ANUNCIO_FORMATS[formato].extension}"
     return ContentFile(buffer.getvalue(), name=nombre)
