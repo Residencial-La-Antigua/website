@@ -84,7 +84,7 @@ class SignupViewTests(TestCase):
             "email": "",
             "first_name": "Nuevo",
             "last_name": "Residente",
-            "street": "Calle Principal",
+            "street": "Amatista",
             "house_number": "2",
             "phone_number": "",
             "password1": "clave-segura-123",
