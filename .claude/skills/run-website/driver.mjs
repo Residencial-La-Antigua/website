@@ -10,6 +10,9 @@
 //   click <selector>
 //   fill <selector> <value...>
 //   select <selector> <value>
+//   upload <selector> <path...>  sets file(s) on a file input (absolute or
+//                             cwd-relative paths; space-separated for
+//                             multiple files)
 //   press <key>
 //   text <selector>           prints textContent
 //   value <selector>          prints the input/select value
@@ -94,6 +97,12 @@ async function runCommand(line) {
       const [selector, value] = splitArgs(rest);
       await page.selectOption(selector, value);
       console.log(`OK select ${selector} ${value}`);
+      break;
+    }
+    case "upload": {
+      const [selector, ...paths] = splitArgs(rest);
+      await page.setInputFiles(selector, paths);
+      console.log(`OK upload ${selector} ${paths.join(" ")}`);
       break;
     }
     case "press": {

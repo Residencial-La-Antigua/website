@@ -14,6 +14,49 @@ DATABASE_URL="postgres://usuario:contraseña@host:5432/nombre_db"
 ANALYTICS_SALT="<clave larga y aleatoria, distinta de SECRET_KEY>"
 ```
 
+## Alpha de Mercadito de Vecinos
+
+Mientras Mercadito de Vecinos está en alpha, solo es accesible mediante una
+URL codificada (`/mercadito-<token>/`) y requiere inicio de sesión como el
+resto del sitio. Dos variables de entorno controlan esto desde
+[config/settings.py](config/settings.py):
+
+- `MERCADITO_ALPHA_URL_TOKEN`: el token que forma la URL codificada.
+  Obligatoria en producción (`docker compose` se niega a arrancar sin
+  ella); hay que generarla con algo como
+  `python -c "import secrets; print(secrets.token_urlsafe(12))"`, nunca
+  elegirla a mano.
+- `MERCADITO_ALPHA_ENABLED`: interruptor independiente del token — en
+  `False` la ruta responde 404 sin importar si el token es correcto o si el
+  usuario tiene sesión iniciada. Por defecto sigue el valor de `DEBUG`
+  (activa en desarrollo local, apagada en producción salvo que se active
+  explícitamente). Al no ser secreta, conviene definirla como variable de
+  repositorio de GitHub Actions (`vars`) en vez de secreto, para poder
+  activarla/desactivarla sin tocar secretos.
+
+```bash
+MERCADITO_ALPHA_ENABLED="True"
+MERCADITO_ALPHA_URL_TOKEN="<token largo y aleatorio>"
+```
+
+## Fotos de anuncios del Mercadito en Object Storage
+
+Las fotos de los anuncios (`FotoAnuncio`, ver [mercadito/models.py](mercadito/models.py)) se guardan en un bucket externo compatible con S3 en vez del disco del servidor, para no depender del espacio ni de los respaldos de la VM. La selección del backend vive en [config/storages.py](config/storages.py) y es puramente función de estas variables de entorno:
+
+- `ANUNCIOS_BUCKET_NAME`: nombre del bucket. Si no está definida, las fotos se guardan en disco local (`MEDIA_ROOT`) como antes — esto es lo que pasa en desarrollo y en los tests, nunca en producción una vez que el bucket exista.
+- `ANUNCIOS_BUCKET_ENDPOINT_URL`, `ANUNCIOS_BUCKET_REGION`: endpoint y región del proveedor. Para Google Cloud Storage (el proveedor inicial, proyecto `residencial-la-antigua-alpha`) se usa su [API de interoperabilidad con S3](https://cloud.google.com/storage/docs/interoperability): `ANUNCIOS_BUCKET_ENDPOINT_URL="https://storage.googleapis.com"` y una región de EE. UU. (ej. `us-central1` o la multi-región `US`).
+- `ANUNCIOS_BUCKET_ACCESS_KEY_ID`, `ANUNCIOS_BUCKET_SECRET_ACCESS_KEY`: llaves HMAC de acceso al bucket. Nunca se guardan en el repositorio.
+
+Los nombres de estas variables son intencionalmente neutrales respecto al proveedor: cambiar de Google Cloud Storage a otro proveedor compatible con S3 (Railway, AWS, etc.) es solo cuestión de nuevos valores, no de cambios de código. El bucket es privado — las fotos solo se sirven a través de la vista protegida de Mercadito (`FotoAnuncioImageView`), nunca por una URL pública.
+
+```bash
+ANUNCIOS_BUCKET_NAME="<nombre del bucket>"
+ANUNCIOS_BUCKET_ENDPOINT_URL="https://storage.googleapis.com"
+ANUNCIOS_BUCKET_REGION="us-central1"
+ANUNCIOS_BUCKET_ACCESS_KEY_ID="<llave de acceso HMAC>"
+ANUNCIOS_BUCKET_SECRET_ACCESS_KEY="<llave secreta HMAC>"
+```
+
 ## Zona horaria del calendario
 
 `config/settings.py` usa `TIME_ZONE = "UTC"` para toda la aplicación, pero la comunidad de residentes vive físicamente en una sola zona horaria real. `RESIDENT_TZ` en [calendario/timezones.py](calendario/timezones.py) es esa zona horaria: se usa para convertir la hora que un residente escribe en el formulario del calendario a UTC antes de guardarla, y de vuelta a la hora local al mostrarla en el calendario.

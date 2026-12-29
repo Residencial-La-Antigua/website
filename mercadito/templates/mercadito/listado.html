@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Mercadito de Vecinos{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/mercadito.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="wrap mercadito-listado">
+  <div class="mercadito-listado__header">
+    <h1>Mercadito de Vecinos</h1>
+    <div class="mercadito-listado__header-acciones">
+      <a class="btn-link" href="{% url 'mercadito-mis-anuncios' %}">Mis anuncios</a>
+      <a class="btn" href="{% url 'mercadito-publicar' %}">Publicar anuncio</a>
+    </div>
+  </div>
+
+  <nav class="category-tabs" aria-label="Categorías">
+    {% for tab in tabs %}
+      {% if tab.categoria == "todos" %}
+        <a class="tab{% if tab.activa %} is-active{% endif %}" href="{% url 'mercadito-listado' %}">{{ tab.label }}</a>
+      {% else %}
+        <a class="tab{% if tab.activa %} is-active{% endif %}" href="?categoria={{ tab.categoria }}">{{ tab.label }}</a>
+      {% endif %}
+    {% endfor %}
+  </nav>
+
+  {% if anuncios %}
+    <div class="anuncio-grid">
+      {% for anuncio in anuncios %}
+        {% include "mercadito/_tarjeta_anuncio.html" %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-row">
+      <p>Todavía no hay anuncios en esta categoría.</p>
+      <a class="btn-primary" href="{% url 'mercadito-publicar' %}">Publicá el primero</a>
+    </div>
+  {% endif %}
+
+  {% if is_paginated %}
+    <nav class="pagination" aria-label="Paginación">
+      {% if page_obj.has_previous %}
+        <a class="page-btn" href="?page={{ page_obj.previous_page_number }}{% if categoria_activa != "todos" %}&categoria={{ categoria_activa }}{% endif %}">‹ Anterior</a>
+      {% else %}
+        <span class="page-btn" aria-disabled="true">‹ Anterior</span>
+      {% endif %}
+      <span class="page-info">Página {{ page_obj.number }} de {{ paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a class="page-btn" href="?page={{ page_obj.next_page_number }}{% if categoria_activa != "todos" %}&categoria={{ categoria_activa }}{% endif %}">Siguiente ›</a>
+      {% else %}
+        <span class="page-btn" aria-disabled="true">Siguiente ›</span>
+      {% endif %}
+    </nav>
+  {% endif %}
+</div>
+{% endblock %}

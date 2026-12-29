@@ -1,0 +1,56 @@
+{# Shared by publicar.html/editar.html (MV5-b): categoria through the evento-only fields. #}
+<p>
+  {{ form.categoria.label_tag }}
+  <div class="categoria-pills" role="radiogroup" aria-label="{{ form.categoria.label }}">
+    {% for radio in form.categoria %}
+      <label class="categoria-pill{% if radio.data.selected %} is-active{% endif %}">
+        {{ radio.tag }}
+        {{ radio.choice_label }}
+      </label>
+    {% endfor %}
+  </div>
+  {{ form.categoria.errors }}
+</p>
+{# Shared by every category (Artículo, Servicio, Evento). #}
+<p>
+  {{ form.titulo.label_tag }}
+  {{ form.titulo }}
+  {{ form.titulo.errors }}
+</p>
+<p>
+  {{ form.descripcion.label_tag }}
+  {{ form.descripcion }}
+  {{ form.descripcion.errors }}
+</p>
+<p>
+  {{ form.fotos.label_tag }}
+  {{ form.fotos }}
+  <span class="helptext">Formato debe ser JPEG, PNG o WebP. Máximo 5 MB por foto. La primera foto será la portada del anuncio.</span>
+  {{ form.fotos.errors }}
+</p>
+{# Cumulative preview of the fotos input's selection, filled in by mercadito.js (MV3-i); empty and inert without JS. #}
+<ul class="foto-preview-list" id="foto-preview-list"></ul>
+<p class="foto-preview-error" id="foto-preview-error" hidden></p>
+<p>
+  {{ form.precio.label_tag }}
+  {{ form.precio }}
+  {{ form.precio.errors }}
+</p>
+{# Evento-only fields (MV3-e), toggled by static/js/mercadito.js. #}
+<div data-categoria-fields="evento">
+  <p>
+    {{ form.fecha_evento.label_tag }}
+    {{ form.fecha_evento }}
+    {{ form.fecha_evento.errors }}
+  </p>
+  <p>
+    {{ form.hora_evento.label_tag }}
+    {{ form.hora_evento }}
+    {{ form.hora_evento.errors }}
+  </p>
+  <p>
+    {{ form.lugar_evento.label_tag }}
+    {{ form.lugar_evento }}
+    {{ form.lugar_evento.errors }}
+  </p>
+</div>

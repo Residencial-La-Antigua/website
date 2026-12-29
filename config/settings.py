@@ -15,6 +15,8 @@ from pathlib import Path
 
 import dj_database_url
 
+from .storages import anuncios_storage_backend
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -39,6 +41,47 @@ ANALYTICS_SALT = os.environ.get(
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DEBUG", "True") == "True"
+
+# Mercadito de Vecinos is in a private alpha: it's only reachable through a
+# coded URL (built from MERCADITO_ALPHA_URL_TOKEN, see config/urls.py) and
+# still requires login like the rest of the site. MERCADITO_ALPHA_ENABLED is
+# a kill switch independent of the token, so the feature can be pulled from
+# a deploy dashboard without rotating the URL. Defaults to following DEBUG
+# (on for local dev, off in production unless explicitly enabled) like
+# CSRF_COOKIE_SECURE below.
+MERCADITO_ALPHA_ENABLED = (
+    os.environ.get("MERCADITO_ALPHA_ENABLED", str(DEBUG)) == "True"
+)
+
+# Set MERCADITO_ALPHA_URL_TOKEN in production to a long random value, e.g.
+# `python -c "import secrets; print(secrets.token_urlsafe(12))"`. The
+# fallback below is for local development only and must never be used in
+# production: it is not a secret key, but a guessable token defeats the
+# point of a coded URL.
+MERCADITO_ALPHA_URL_TOKEN = os.environ.get(
+    "MERCADITO_ALPHA_URL_TOKEN", "dev-alpha"
+)
+
+# Max Anuncios a resident can have in estado=publicado at once (MV3-g).
+# Configurable so it can be tuned without a code change if 30 turns out to
+# be too low/high in practice.
+MAX_ANUNCIOS_PUBLICADOS = int(os.environ.get("MAX_ANUNCIOS_PUBLICADOS", "30"))
+
+# Anuncios per page in the mercadito listing (MV2-e).
+ITEMS_POR_PAGINA = int(os.environ.get("ITEMS_POR_PAGINA", "20"))
+
+# Distinct residents' reports an Anuncio needs before it's automatically
+# hidden (estado=oculto_reportes, MV4-d).
+REPORTES_PARA_OCULTAR = int(os.environ.get("REPORTES_PARA_OCULTAR", "3"))
+
+# Days before fecha_vencimiento a publicado Artículo/Servicio starts
+# showing the "Sigue disponible" verification banner (MV5-d).
+DIAS_AVISO_VENCIMIENTO = int(os.environ.get("DIAS_AVISO_VENCIMIENTO", "14"))
+
+# Days past fecha_vencimiento a vencido Artículo/Servicio can still be
+# verified back to publicado (MV5-d) before vencer_anuncios (MV5-e)
+# archives it for good.
+DIAS_GRACIA_VENCIDO = int(os.environ.get("DIAS_GRACIA_VENCIDO", "30"))
 
 # Comma-separated list of allowed hostnames, e.g. "example.com,www.example.com".
 # Not needed for local dev: Django allows localhost/127.0.0.1 automatically
@@ -74,6 +117,7 @@ INSTALLED_APPS = [
     "accounts",
     "calendario",
     "noticias",
+    "mercadito",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -168,6 +212,24 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 # Not used in dev: Django serves straight from STATICFILES_DIRS when DEBUG=True.
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# Uploaded anuncio photos (mercadito/models.py: FotoAnuncio.imagen).
+# Deliberately NOT wired to Django's static()/MEDIA_URL serving, and not
+# served directly by nginx either: MV3-b's acceptance criteria require
+# photos to only be reachable through the protected view in
+# mercadito/views.py (FotoAnuncioImageView), never as public files under
+# /media/. MEDIA_URL is still set because FileField/ImageField require it,
+# but nothing should ever route traffic to it.
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+# The "anuncios" storage (used by FotoAnuncio.imagen, see mercadito/models.py)
+# points at an external, S3-compatible bucket when ANUNCIOS_BUCKET_NAME is
+# set (MV3-h) — starting with Google Cloud Storage via its S3
+# interoperability API, see DEPLOYMENT.md — and falls back to local disk
+# (MEDIA_ROOT) otherwise, which is what happens in dev and in tests. See
+# config/storages.py for the env vars this reads and why the selection logic
+# lives in its own function (so it can be unit-tested without hitting the
+# network or needing a real Django app registry).
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
@@ -175,4 +237,5 @@ STORAGES = {
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
+    "anuncios": anuncios_storage_backend(os.environ),
 }
