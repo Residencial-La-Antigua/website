@@ -12,6 +12,12 @@ DATABASE_URL="postgres://usuario:contraseña@host:5432/nombre_db"
 ANALYTICS_SALT="<clave larga y aleatoria, distinta de SECRET_KEY>"
 ```
 
+Opcionalmente, `CONTACT_EMAIL` define el correo de contacto público que aparece en el pie de página (`mailto:`). Es propio de cada comunidad, así que no tiene valor por defecto: si no se define, el pie de página simplemente omite esa línea.
+
+```bash
+CONTACT_EMAIL="info@ejemplo.org"
+```
+
 ## Alpha de Mercadito de Vecinos
 
 Mientras Mercadito de Vecinos está en alpha, solo es accesible mediante una
@@ -105,6 +111,7 @@ Railway es la plataforma de producción actual. Tiene integración nativa con Gi
 **Variables de entorno** (configuradas en el dashboard de Railway):
 
 - `SECRET_KEY`, `DATABASE_URL`, `ANALYTICS_SALT`, `ALLOWED_HOSTS`, `MERCADITO_ALPHA_URL_TOKEN`. Todas son obligatorias; el arranque falla si falta alguna (`DEBUG=False` lo fija el propio script). Sin `ALLOWED_HOSTS` todas las peticiones se rechazan con `DisallowedHost`.
+- `CONTACT_EMAIL` (opcional): el correo de contacto del pie de página. Sin ella, el pie de página no muestra ninguno.
 - `DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_USERNAME`: no son variables propias de este proyecto, sino las que [`manage.py createsuperuser --noinput`](https://docs.djangoproject.com/en/stable/ref/django-admin/#createsuperuser) de Django lee para crear el primer administrador sin que nada en el arranque automático (`scripts/start-prod.sh`) las use. Sirven para el bootstrap inicial corriendo el comando manualmente (p. ej. `railway run -- uv run manage.py createsuperuser --noinput`, junto con `DJANGO_SUPERUSER_PASSWORD` -definido solo durante la corrida inicial). Dejarlas en el dashboard no tiene efecto en deploys posteriores.
 
 Railway termina HTTPS en su propio proxy de borde y reenvía `X-Forwarded-Proto` a la app. `config/settings.py` configura `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")` para reconocer el esquema público a partir de ese encabezado. Esto es seguro porque Railway no permite que el contenedor reciba tráfico externo directo, sino que lo único que le llega a Gunicorn pasa por ese proxy, que es quien pone el encabezado.

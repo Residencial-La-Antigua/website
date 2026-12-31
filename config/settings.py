@@ -39,6 +39,11 @@ ANALYTICS_SALT = os.environ.get(
     "ANALYTICS_SALT", "insecure-dev-only-analytics-salt"
 )
 
+# Public contact address shown in the site footer. It identifies the
+# community running this site, so there is deliberately no default: a fork
+# must not inherit someone else's address. Left empty, the footer omits it.
+CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "")
+
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DEBUG", "True") == "True"
 
@@ -145,6 +150,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "config.context_processors.site_contact",
             ],
         },
     },
