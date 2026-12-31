@@ -87,6 +87,6 @@ Esta funcionalidad se encuentra en alpha así que todavía no tiene un enlace en
 ### Para ambiente de producción
 
 - [ ] Configurar `LOGGING` para producción — hoy no hay nada configurado más allá del comportamiento por defecto de Django (stdout/stderr, capturado por `docker compose logs`, sin niveles ni estructura).
-- [ ] Configurar `ADMINS` y `MANAGERS` — sin esto nadie recibe aviso por correo ante un error 500. `EMAIL_BACKEND` y el resto de configuración SMTP ya están listos: hoy se usan para avisarle a los usuarios con `is_staff=True` de cuentas nuevas pendientes de aprobación (`accounts/notifications.py`).
+- [ ] Configurar `ADMINS` y `MANAGERS` — sin esto nadie recibe aviso por correo ante un error 500. `EMAIL_BACKEND` y el resto de configuración SMTP ya están listos: hoy se usan para avisar a la dirección `SIGNUP_NOTIFICATION_EMAIL` de cuentas nuevas pendientes de aprobación (`accounts/notifications.py`).
 - [ ] Agregar plantillas de error personalizadas (`404.html`, `500.html`, `403.html`, `400.html` en la raíz de `templates/`) — hoy Django sirve sus páginas de error genéricas, sin el diseño del sitio.
 - [ ] Configurar `CACHES` — no está definido, así que cada proceso de Gunicorn usa su propio cache en memoria local (inconsistente entre workers). Baja prioridad mientras no se use el framework de cache de Django en ninguna vista.
