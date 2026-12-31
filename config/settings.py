@@ -45,21 +45,22 @@ ANALYTICS_SALT = os.environ.get(
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "")
 
 # Email (used to notify the community of new signups pending approval)
-# Sent via Resend's SMTP relay in production (https://resend.com/docs/send-with-smtp)
-# EMAIL_HOST_PASSWORD is the Resend API key, EMAIL_HOST_USER is literally "resend".
-# In local dev, emails print to the console instead of actually sending; no setup needed.
+# Sent through Resend's HTTPS API (django-anymail), not SMTP: Railway blocks
+# outbound SMTP on every plan below Pro, while HTTPS (port 443) is open.
+# In production set EMAIL_BACKEND=anymail.backends.resend.EmailBackend and
+# RESEND_API_KEY. In local dev, emails print to the console instead of
+# actually sending; no setup needed.
 EMAIL_BACKEND = os.environ.get(
     "EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
 )
-EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.resend.com")
-EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
-EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "resend")
-EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True") == "True"
-# Seconds to wait on the SMTP server. The signup notification is sent inside
-# the (unauthenticated) request, so without a timeout a hung SMTP server would
-# pin a gunicorn worker indefinitely.
+# Seconds to wait on Resend's API. The signup notification is sent inside
+# the (unauthenticated) request, so without a timeout a hung connection would
+# pin a gunicorn worker (anymail's own default is 30 seconds).
 EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "5"))
+ANYMAIL = {
+    "RESEND_API_KEY": os.environ.get("RESEND_API_KEY", ""),
+    "REQUESTS_TIMEOUT": EMAIL_TIMEOUT,
+}
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "webmaster@localhost")
 # Where the "new account pending approval" notice is sent: one address,
 # typically a shared mailbox or alias that forwards to whoever approves
@@ -143,6 +144,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "anymail",
     "accounts",
     "calendario",
     "noticias",

@@ -16,7 +16,7 @@ def _collapse_whitespace(text):
 def notify_staff_of_new_signup(user):
     """Email the configured notification address that `user` needs approval.
 
-    Never raises: a broken SMTP config must not break registration for the
+    Never raises: a broken email config must not break registration for the
     registrant. Failures are logged instead.
     """
     recipient = settings.SIGNUP_NOTIFICATION_EMAIL
