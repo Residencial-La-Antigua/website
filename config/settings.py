@@ -44,7 +44,7 @@ ANALYTICS_SALT = os.environ.get(
 # must not inherit someone else's address. Left empty, the footer omits it.
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "")
 
-# Email (used to notify staff of new signups pending approval
+# Email (used to notify the community of new signups pending approval)
 # Sent via Resend's SMTP relay in production (https://resend.com/docs/send-with-smtp)
 # EMAIL_HOST_PASSWORD is the Resend API key, EMAIL_HOST_USER is literally "resend".
 # In local dev, emails print to the console instead of actually sending; no setup needed.
@@ -61,6 +61,12 @@ EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True") == "True"
 # pin a gunicorn worker indefinitely.
 EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "5"))
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "webmaster@localhost")
+# Where the "new account pending approval" notice is sent: one address,
+# typically a shared mailbox or alias that forwards to whoever approves
+# accounts. Like CONTACT_EMAIL it names the community running the site, so
+# there is deliberately no default; unset, no notice is sent (and a warning
+# is logged).
+SIGNUP_NOTIFICATION_EMAIL = os.environ.get("SIGNUP_NOTIFICATION_EMAIL", "")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DEBUG", "True") == "True"

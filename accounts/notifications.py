@@ -4,8 +4,6 @@ import re
 from django.conf import settings
 from django.core.mail import send_mail
 
-from .models import User
-
 logger = logging.getLogger(__name__)
 
 
@@ -16,17 +14,17 @@ def _collapse_whitespace(text):
 
 
 def notify_staff_of_new_signup(user):
-    """Email every active staff user that `user` needs approval.
+    """Email the configured notification address that `user` needs approval.
 
     Never raises: a broken SMTP config must not break registration for the
     registrant. Failures are logged instead.
     """
-    recipients = list(
-        User.objects.filter(is_staff=True, is_active=True)
-        .exclude(email="")
-        .values_list("email", flat=True)
-    )
-    if not recipients:
+    recipient = settings.SIGNUP_NOTIFICATION_EMAIL
+    if not recipient:
+        logger.warning(
+            "SIGNUP_NOTIFICATION_EMAIL no está definida; no se avisó de la nueva cuenta (user_id=%s)",
+            user.pk,
+        )
         return
 
     full_name = _collapse_whitespace(f"{user.first_name} {user.last_name}")
@@ -47,7 +45,7 @@ def notify_staff_of_new_signup(user):
             subject,
             body,
             settings.DEFAULT_FROM_EMAIL,
-            recipients,
+            [recipient],
             fail_silently=False,
         )
     except Exception:

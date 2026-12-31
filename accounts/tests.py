@@ -78,6 +78,10 @@ class AnalyticsIdFilterTests(TestCase):
         self.assertNotEqual(before, after)
 
 
+@override_settings(
+    SIGNUP_NOTIFICATION_EMAIL="notificaciones@example.org",
+    DEFAULT_FROM_EMAIL="no-reply@example.org",
+)
 class SignupViewTests(TestCase):
     def _post_signup(self, username="nuevo_residente", **overrides):
         data = {
@@ -94,70 +98,42 @@ class SignupViewTests(TestCase):
         data.update(overrides)
         return self.client.post(reverse("signup"), data)
 
-    def test_emails_active_staff_with_an_email_address(self):
+    def test_emails_the_configured_notification_address(self):
+        response = self._post_signup()
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("login"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["notificaciones@example.org"])
+        self.assertEqual(mail.outbox[0].from_email, "no-reply@example.org")
+
+    def test_sends_one_message_regardless_of_staff_users(self):
         create_user(
             "admin1", is_staff=True, is_active=True, email="admin1@example.com"
+        )
+        create_user(
+            "admin2", is_staff=True, is_active=True, email="a2@example.com"
         )
 
         self._post_signup()
 
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ["admin1@example.com"])
+        self.assertEqual(mail.outbox[0].to, ["notificaciones@example.org"])
 
-    def test_does_not_email_inactive_staff(self):
-        create_user(
-            "admin_inactivo",
-            is_staff=True,
-            is_active=False,
-            email="inactivo@example.com",
-        )
-
-        self._post_signup()
-
-        self.assertEqual(len(mail.outbox), 0)
-
-    def test_does_not_email_non_staff_users(self):
-        create_user("residente_normal", email="residente@example.com")
-
-        self._post_signup()
-
-        self.assertEqual(len(mail.outbox), 0)
-
-    def test_skips_staff_with_no_email_address(self):
-        create_user("admin_sin_correo", is_staff=True, is_active=True, email="")
-
-        self._post_signup()
-
-        self.assertEqual(len(mail.outbox), 0)
-
-    def test_signup_succeeds_even_with_no_staff_to_notify(self):
-        response = self._post_signup()
+    def test_skips_the_email_and_warns_when_no_address_is_configured(self):
+        with (
+            override_settings(SIGNUP_NOTIFICATION_EMAIL=""),
+            self.assertLogs("accounts.notifications", level="WARNING") as logs,
+        ):
+            response = self._post_signup()
 
         self.assertEqual(len(mail.outbox), 0)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, reverse("login"))
-
-    def test_emails_all_active_staff_in_a_single_message(self):
-        create_user(
-            "admin1", is_staff=True, is_active=True, email="admin1@example.com"
-        )
-        create_user(
-            "admin2", is_staff=True, is_active=True, email="admin2@example.com"
-        )
-
-        self._post_signup()
-
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(
-            sorted(mail.outbox[0].to),
-            ["admin1@example.com", "admin2@example.com"],
-        )
+        new_user = User.objects.get(username="nuevo_residente")
+        self.assertIn(f"user_id={new_user.pk}", logs.records[0].getMessage())
 
     def test_collapses_embedded_newlines_in_the_registrants_name(self):
-        create_user(
-            "admin1", is_staff=True, is_active=True, email="admin1@example.com"
-        )
-
         self._post_signup(last_name="Residente\n\nMENSAJE FALSO")
 
         body = mail.outbox[0].body
@@ -165,10 +141,6 @@ class SignupViewTests(TestCase):
         self.assertNotIn("\n\nMENSAJE FALSO", body)
 
     def test_instruction_precedes_the_registrants_unverified_name(self):
-        create_user(
-            "admin1", is_staff=True, is_active=True, email="admin1@example.com"
-        )
-
         self._post_signup()
 
         body = mail.outbox[0].body
@@ -180,10 +152,6 @@ class SignupViewTests(TestCase):
     def test_smtp_failure_is_logged_without_the_registrants_personal_data(
         self,
     ):
-        create_user(
-            "admin1", is_staff=True, is_active=True, email="admin1@example.com"
-        )
-
         with (
             patch("accounts.notifications.send_mail", side_effect=OSError),
             self.assertLogs("accounts.notifications", level="ERROR") as logs,
