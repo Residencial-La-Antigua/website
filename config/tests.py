@@ -40,3 +40,17 @@ class FooterCopyrightTests(TestCase):
             response,
             f'<span class="foot-copy">© 2026 - {timezone.localdate().year}</span>',
         )
+
+
+@override_settings(STORAGES=_STORAGES_WITHOUT_MANIFEST)
+class FaviconTests(TestCase):
+    def test_pages_link_the_site_icons(self):
+        response = self.client.get(reverse("login"))
+
+        self.assertContains(response, 'rel="icon"', count=2)
+        self.assertContains(response, "images/favicon/favicon.ico")
+        self.assertContains(response, "images/favicon/icon-192.png")
+        self.assertContains(
+            response,
+            'rel="apple-touch-icon" href="/static/images/favicon/apple-touch-icon.png"',
+        )
