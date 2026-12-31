@@ -46,7 +46,7 @@ CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "")
 
 # Email (used to notify staff of new signups pending approval
 # Sent via Resend's SMTP relay in production (https://resend.com/docs/send-with-smtp)
-# EMAIL_HOST_PASSWORD is the Resend API key, EMAIL_HOST_USER is literally "resend". 
+# EMAIL_HOST_PASSWORD is the Resend API key, EMAIL_HOST_USER is literally "resend".
 # In local dev, emails print to the console instead of actually sending; no setup needed.
 EMAIL_BACKEND = os.environ.get(
     "EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
