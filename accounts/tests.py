@@ -173,6 +173,64 @@ class SignupViewTests(TestCase):
     def test_email_sending_has_a_finite_timeout(self):
         self.assertIsNotNone(settings.EMAIL_TIMEOUT)
         self.assertGreater(settings.EMAIL_TIMEOUT, 0)
+        self.assertEqual(
+            settings.ANYMAIL["REQUESTS_TIMEOUT"], settings.EMAIL_TIMEOUT
+        )
+
+
+@override_settings(
+    EMAIL_BACKEND="anymail.backends.resend.EmailBackend",
+    ANYMAIL={"RESEND_API_KEY": "re_test_key", "REQUESTS_TIMEOUT": 5},
+    SIGNUP_NOTIFICATION_EMAIL="notificaciones@example.org",
+    DEFAULT_FROM_EMAIL="no-reply@example.org",
+)
+class ResendHttpsDeliveryTests(TestCase):
+    """Production mail goes through Resend's HTTPS API: Railway blocks
+    outbound SMTP below the Pro plan, so SMTP would time out."""
+
+    def _signup(self):
+        return self.client.post(
+            reverse("signup"),
+            {
+                "username": "nuevo_residente",
+                "first_name": "Nuevo",
+                "last_name": "Residente",
+                "street": "Amatista",
+                "house_number": "2",
+                "password1": "clave-segura-123",
+                "password2": "clave-segura-123",
+            },
+        )
+
+    @patch("requests.Session.request")
+    def test_signup_notice_is_posted_to_the_resend_api(self, request):
+        request.return_value.status_code = 200
+        request.return_value.json.return_value = {"id": "msg_1"}
+        request.return_value.text = '{"id": "msg_1"}'
+
+        response = self._signup()
+
+        self.assertEqual(response.status_code, 302)
+        request.assert_called_once()
+        kwargs = request.call_args.kwargs
+        self.assertEqual(kwargs["method"], "POST")
+        self.assertEqual(kwargs["url"], "https://api.resend.com/emails")
+        self.assertEqual(
+            kwargs["headers"]["Authorization"], "Bearer re_test_key"
+        )
+        self.assertEqual(kwargs["timeout"], 5)
+        self.assertIn("notificaciones@example.org", kwargs["data"])
+        self.assertIn("no-reply@example.org", kwargs["data"])
+
+    @patch("requests.Session.request", side_effect=TimeoutError("timed out"))
+    def test_api_timeout_does_not_break_signup(self, request):
+        with self.assertLogs("accounts.notifications", "ERROR"):
+            response = self._signup()
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            User.objects.filter(username="nuevo_residente").exists()
+        )
 
 
 @override_settings(STORAGES=_STORAGES_WITHOUT_MANIFEST)
