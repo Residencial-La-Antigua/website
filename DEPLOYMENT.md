@@ -67,7 +67,7 @@ Cuando alguien se registra, [accounts/notifications.py](accounts/notifications.p
 
 Para esta funcionalidad, se definen las variables de entorno: `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` y `DEFAULT_FROM_EMAIL`, todas ellas son opcionales. Sin ellas, el correo se imprime en la consola en vez de enviarse de verdad.
 
-`docker-compose.prod.yml` fija `EMAIL_BACKEND` al backend SMTP (no al de consola) ya que ahí sí se espera correo real. Si `EMAIL_HOST` queda vacío, el envío simplemente falla y queda registrado en el log vía `logger.exception` sin afectar el registro de la nueva cuenta ni el funcionamiento del contenedor.
+Por defecto `EMAIL_BACKEND` es el backend de consola, así que en producción hay que definir `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` en el dashboard de Railway para que el correo se envíe de verdad. Si `EMAIL_HOST` queda vacío, el envío simplemente falla y queda registrado en el log vía `logger.exception` sin afectar el registro de la nueva cuenta ni el funcionamiento del contenedor.
 
 ## Zona horaria del calendario
 
