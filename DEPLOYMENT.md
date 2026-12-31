@@ -65,7 +65,7 @@ ANUNCIOS_BUCKET_SECRET_ACCESS_KEY="<llave secreta HMAC>"
 
 Cuando alguien se registra, [accounts/notifications.py](accounts/notifications.py) le avisa por correo a cada usuario con `is_staff=True` y `is_active=True` (que tenga un correo definido) que hay una cuenta nueva pendiente de aprobación.
 
-Para esta funcionalidad, se definen las variables de entorno: `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` y `DEFAULT_FROM_EMAIL`, todas ellas son opcionales. Sin ellas, el correo se imprime en la consola en vez de enviarse de verdad.
+Para esta funcionalidad, se definen las variables de entorno: `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_TIMEOUT` (segundos de espera al servidor SMTP, por defecto `5`) y `DEFAULT_FROM_EMAIL`, todas ellas son opcionales. Sin ellas, el correo se imprime en la consola en vez de enviarse de verdad.
 
 Por defecto `EMAIL_BACKEND` es el backend de consola, así que en producción hay que definir `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` en el dashboard de Railway para que el correo se envíe de verdad. Si `EMAIL_HOST` queda vacío, el envío simplemente falla y queda registrado en el log vía `logger.exception` sin afectar el registro de la nueva cuenta ni el funcionamiento del contenedor.
 
@@ -120,7 +120,7 @@ Railway es la plataforma de producción actual. Tiene integración nativa con Gi
 
 - `SECRET_KEY`, `DATABASE_URL`, `ANALYTICS_SALT`, `ALLOWED_HOSTS`, `MERCADITO_ALPHA_URL_TOKEN`. Todas son obligatorias; el arranque falla si falta alguna (`DEBUG=False` lo fija el propio script). Sin `ALLOWED_HOSTS` todas las peticiones se rechazan con `DisallowedHost`.
 - `CONTACT_EMAIL` (opcional): el correo de contacto del pie de página. Sin ella, el pie de página no muestra ninguno.
-- Opcionalmente, las variables del envío de notificaciones por correo (ver [Correo](#correo)): `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` y `DEFAULT_FROM_EMAIL`.
+- Opcionalmente, las variables del envío de notificaciones por correo (ver [Correo](#correo)): `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_TIMEOUT` y `DEFAULT_FROM_EMAIL`.
 - `DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_USERNAME`: no son variables propias de este proyecto, sino las que [`manage.py createsuperuser --noinput`](https://docs.djangoproject.com/en/stable/ref/django-admin/#createsuperuser) de Django lee para crear el primer administrador sin que nada en el arranque automático (`scripts/start-prod.sh`) las use. Sirven para el bootstrap inicial corriendo el comando manualmente (p. ej. `railway run -- uv run manage.py createsuperuser --noinput`, junto con `DJANGO_SUPERUSER_PASSWORD` -definido solo durante la corrida inicial). Dejarlas en el dashboard no tiene efecto en deploys posteriores.
 
 Railway termina HTTPS en su propio proxy de borde y reenvía `X-Forwarded-Proto` a la app. `config/settings.py` configura `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")` para reconocer el esquema público a partir de ese encabezado. Esto es seguro porque Railway no permite que el contenedor reciba tráfico externo directo, sino que lo único que le llega a Gunicorn pasa por ese proxy, que es quien pone el encabezado.

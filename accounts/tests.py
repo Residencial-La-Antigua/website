@@ -176,6 +176,10 @@ class SignupViewTests(TestCase):
             body.index("Nombre proporcionado"),
         )
 
+    def test_email_sending_has_a_finite_timeout(self):
+        self.assertIsNotNone(settings.EMAIL_TIMEOUT)
+        self.assertGreater(settings.EMAIL_TIMEOUT, 0)
+
 
 @override_settings(STORAGES=_STORAGES_WITHOUT_MANIFEST)
 class ConfirmationInlineTests(TestCase):
