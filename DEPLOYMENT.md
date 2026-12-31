@@ -19,12 +19,10 @@ URL codificada (`/mercadito-<token>/`) y requiere inicio de sesión como el
 resto del sitio. Dos variables de entorno controlan esto desde
 [config/settings.py](config/settings.py):
 
-- `MERCADITO_ALPHA_URL_TOKEN`: el token que forma la URL codificada. Nada
-  obliga a definirla en producción — si se omite, cae al valor de
-  desarrollo (`dev-alpha`), así que hay que confirmarla en el dashboard
-  de Railway igual que las variables de entorno;
-  conviene generarla con algo como
-  `python -c "import secrets; print(secrets.token_urlsafe(12))"`, en vez de
+- `MERCADITO_ALPHA_URL_TOKEN`: el token que forma la URL codificada.
+  Obligatoria en producción: [scripts/start-prod.sh](scripts/start-prod.sh). Hay que
+  generarla con algo como
+  `python -c "import secrets; print(secrets.token_urlsafe(12))"`, nunca
   elegirla a mano.
 - `MERCADITO_ALPHA_ENABLED`: interruptor independiente del token — en
   `False` la ruta responde 404 sin importar si el token es correcto o si el
@@ -86,8 +84,11 @@ docker run --rm -p 8000:8000 \
   -e ALLOWED_HOSTS="localhost,127.0.0.1" \
   -e DATABASE_URL="postgres://usuario:contraseña@host:5432/nombre_db" \
   -e ANALYTICS_SALT="<clave larga y aleatoria, distinta de SECRET_KEY>" \
+  -e MERCADITO_ALPHA_URL_TOKEN="<token largo y aleatorio>" \
   website:latest
 ```
+
+[scripts/start-prod.sh](scripts/start-prod.sh) falla al arrancar, con un mensaje que nombra la variable, si falta o está vacía alguna de `SECRET_KEY`, `ALLOWED_HOSTS`, `DATABASE_URL`, `ANALYTICS_SALT` o `MERCADITO_ALPHA_URL_TOKEN`. Esto evita que producción corra en silencio con los valores inseguros de desarrollo de [config/settings.py](config/settings.py). El script además fuerza `DEBUG=False`, así que no hace falta definirla en el dashboard de Railway.
 
 La app escucha en el puerto definido por la variable de entorno `PORT` (por defecto `8000`). Esto es para compatibilidad con plataformas como Railway que asignan su propio puerto dinámicamente.
 
@@ -103,7 +104,7 @@ Railway es la plataforma de producción actual. Tiene integración nativa con Gi
 
 **Variables de entorno** (configuradas en el dashboard de Railway):
 
-- `SECRET_KEY`, `DEBUG=False`, `DATABASE_URL`, `ANALYTICS_SALT`, `ALLOWED_HOSTS`. Sin `ALLOWED_HOSTS` todas las peticiones se rechazan con `DisallowedHost`.
+- `SECRET_KEY`, `DATABASE_URL`, `ANALYTICS_SALT`, `ALLOWED_HOSTS`, `MERCADITO_ALPHA_URL_TOKEN`. Todas son obligatorias; el arranque falla si falta alguna (`DEBUG=False` lo fija el propio script). Sin `ALLOWED_HOSTS` todas las peticiones se rechazan con `DisallowedHost`.
 - `DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_USERNAME`: no son variables propias de este proyecto, sino las que [`manage.py createsuperuser --noinput`](https://docs.djangoproject.com/en/stable/ref/django-admin/#createsuperuser) de Django lee para crear el primer administrador sin que nada en el arranque automático (`scripts/start-prod.sh`) las use. Sirven para el bootstrap inicial corriendo el comando manualmente (p. ej. `railway run -- uv run manage.py createsuperuser --noinput`, junto con `DJANGO_SUPERUSER_PASSWORD` -definido solo durante la corrida inicial). Dejarlas en el dashboard no tiene efecto en deploys posteriores.
 
 Railway termina HTTPS en su propio proxy de borde y reenvía `X-Forwarded-Proto` a la app. `config/settings.py` configura `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")` para reconocer el esquema público a partir de ese encabezado. Esto es seguro porque Railway no permite que el contenedor reciba tráfico externo directo, sino que lo único que le llega a Gunicorn pasa por ese proxy, que es quien pone el encabezado.
