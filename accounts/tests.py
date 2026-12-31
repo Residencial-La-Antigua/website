@@ -1,9 +1,11 @@
 import hashlib
 from datetime import UTC, datetime
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -25,7 +27,7 @@ _STORAGES_WITHOUT_MANIFEST = {
 }
 
 
-def create_user(username, is_active=True, is_staff=False):
+def create_user(username, is_active=True, is_staff=False, email=""):
     return User.objects.create_user(
         username=username,
         password="clave-segura-123",
@@ -33,6 +35,7 @@ def create_user(username, is_active=True, is_staff=False):
         house_number="1",
         is_active=is_active,
         is_staff=is_staff,
+        email=email,
     )
 
 
@@ -73,6 +76,103 @@ class AnalyticsIdFilterTests(TestCase):
         with override_settings(ANALYTICS_SALT="una-sal-completamente-distinta"):
             after = analytics_id(user)
         self.assertNotEqual(before, after)
+
+
+@override_settings(
+    SIGNUP_NOTIFICATION_EMAIL="notificaciones@example.org",
+    DEFAULT_FROM_EMAIL="no-reply@example.org",
+)
+class SignupViewTests(TestCase):
+    def _post_signup(self, username="nuevo_residente", **overrides):
+        data = {
+            "username": username,
+            "email": "",
+            "first_name": "Nuevo",
+            "last_name": "Residente",
+            "street": "Amatista",
+            "house_number": "2",
+            "phone_number": "",
+            "password1": "clave-segura-123",
+            "password2": "clave-segura-123",
+        }
+        data.update(overrides)
+        return self.client.post(reverse("signup"), data)
+
+    def test_emails_the_configured_notification_address(self):
+        response = self._post_signup()
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("login"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["notificaciones@example.org"])
+        self.assertEqual(mail.outbox[0].from_email, "no-reply@example.org")
+        self.assertEqual(
+            mail.outbox[0].subject, "Sitio de Comunidad - Aprobar cuenta nueva"
+        )
+
+    def test_sends_one_message_regardless_of_staff_users(self):
+        create_user(
+            "admin1", is_staff=True, is_active=True, email="admin1@example.com"
+        )
+        create_user(
+            "admin2", is_staff=True, is_active=True, email="a2@example.com"
+        )
+
+        self._post_signup()
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["notificaciones@example.org"])
+
+    def test_skips_the_email_and_warns_when_no_address_is_configured(self):
+        with (
+            override_settings(SIGNUP_NOTIFICATION_EMAIL=""),
+            self.assertLogs("accounts.notifications", level="WARNING") as logs,
+        ):
+            response = self._post_signup()
+
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("login"))
+        new_user = User.objects.get(username="nuevo_residente")
+        self.assertIn(f"user_id={new_user.pk}", logs.records[0].getMessage())
+
+    def test_collapses_embedded_newlines_in_the_registrants_name(self):
+        self._post_signup(last_name="Residente\n\nMENSAJE FALSO")
+
+        body = mail.outbox[0].body
+        self.assertIn("Residente MENSAJE FALSO", body)
+        self.assertNotIn("\n\nMENSAJE FALSO", body)
+
+    def test_instruction_precedes_the_registrants_unverified_name(self):
+        self._post_signup()
+
+        body = mail.outbox[0].body
+        self.assertLess(
+            body.index("/admin/accounts/user/"),
+            body.index("Nombre proporcionado"),
+        )
+
+    def test_smtp_failure_is_logged_without_the_registrants_personal_data(
+        self,
+    ):
+        with (
+            patch("accounts.notifications.send_mail", side_effect=OSError),
+            self.assertLogs("accounts.notifications", level="ERROR") as logs,
+        ):
+            response = self._post_signup(
+                username="nuevo_residente", last_name="Forjado\nERROR falso"
+            )
+
+        self.assertEqual(response.status_code, 302)
+        new_user = User.objects.get(username="nuevo_residente")
+        message = logs.records[0].getMessage()
+        self.assertIn(f"user_id={new_user.pk}", message)
+        for private in ("nuevo_residente", "Nuevo", "Forjado", "\n"):
+            self.assertNotIn(private, message)
+
+    def test_email_sending_has_a_finite_timeout(self):
+        self.assertIsNotNone(settings.EMAIL_TIMEOUT)
+        self.assertGreater(settings.EMAIL_TIMEOUT, 0)
 
 
 @override_settings(STORAGES=_STORAGES_WITHOUT_MANIFEST)

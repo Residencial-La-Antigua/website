@@ -11,6 +11,9 @@ wheels/
 # Virtual environments
 .venv
 
+# Local environment variables (secrets and per-developer settings)
+/.env
+
 # Local editor settings
 /.vscode/settings.json
 
