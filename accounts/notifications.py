@@ -51,9 +51,10 @@ def notify_staff_of_new_signup(user):
             fail_silently=False,
         )
     except Exception:
+        # Log only the primary key: the username and names are unvalidated
+        # registrant input (PII, and a crafted POST can embed newlines to
+        # forge log lines).
         logger.exception(
-            "No se pudo enviar el correo de aviso para la nueva cuenta creada por %s (%s %s)",
-            user.username,
-            user.first_name,
-            user.last_name,
+            "No se pudo enviar el correo de aviso para la nueva cuenta (user_id=%s)",
+            user.pk,
         )

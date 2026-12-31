@@ -1,5 +1,6 @@
 import hashlib
 from datetime import UTC, datetime
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -175,6 +176,28 @@ class SignupViewTests(TestCase):
             body.index("/admin/accounts/user/"),
             body.index("Nombre proporcionado"),
         )
+
+    def test_smtp_failure_is_logged_without_the_registrants_personal_data(
+        self,
+    ):
+        create_user(
+            "admin1", is_staff=True, is_active=True, email="admin1@example.com"
+        )
+
+        with (
+            patch("accounts.notifications.send_mail", side_effect=OSError),
+            self.assertLogs("accounts.notifications", level="ERROR") as logs,
+        ):
+            response = self._post_signup(
+                username="nuevo_residente", last_name="Forjado\nERROR falso"
+            )
+
+        self.assertEqual(response.status_code, 302)
+        new_user = User.objects.get(username="nuevo_residente")
+        message = logs.records[0].getMessage()
+        self.assertIn(f"user_id={new_user.pk}", message)
+        for private in ("nuevo_residente", "Nuevo", "Forjado", "\n"):
+            self.assertNotIn(private, message)
 
     def test_email_sending_has_a_finite_timeout(self):
         self.assertIsNotNone(settings.EMAIL_TIMEOUT)
