@@ -106,6 +106,9 @@ class SignupViewTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["notificaciones@example.org"])
         self.assertEqual(mail.outbox[0].from_email, "no-reply@example.org")
+        self.assertEqual(
+            mail.outbox[0].subject, "Sitio de Comunidad - Aprobar cuenta nueva"
+        )
 
     def test_sends_one_message_regardless_of_staff_users(self):
         create_user(
