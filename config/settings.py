@@ -208,7 +208,7 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 
-# Populated by `collectstatic` in production (see docker-compose.prod.yml).
+# Populated by `collectstatic` in production (see scripts/start-prod.sh).
 # Not used in dev: Django serves straight from STATICFILES_DIRS when DEBUG=True.
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
