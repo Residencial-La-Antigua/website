@@ -65,6 +65,16 @@ ANUNCIOS_BUCKET_SECRET_ACCESS_KEY="<llave secreta HMAC>"
 
 Cuando alguien se registra, [accounts/notifications.py](accounts/notifications.py) envía un correo a una única dirección configurable (`SIGNUP_NOTIFICATION_EMAIL`) avisando que hay una cuenta nueva pendiente de aprobación. Conviene que sea un buzón compartido o un alias que reenvíe a quienes aprueban cuentas (la lista de quién lo recibe se administra en el proveedor de correo, no en la app), y no el buzón de una sola persona. El remitente es `DEFAULT_FROM_EMAIL`.
 
+**Mantén actualizados los suscriptores de esa dirección.** La app solo conoce una dirección y no sabe quién la recibe de verdad: quién está suscrito (reglas de reenvío, miembros del alias o del grupo) se administra por completo en el proveedor de correo, sin relación con `is_staff` ni con ningún dato de la app. Por eso, mandar el aviso a las personas equivocadas **no se verá como un error** en la app: para ella el envío fue exitoso. Los dos fallos posibles pasan en silencio:
+
+- Si una persona que ya no aprueba cuentas (porque dejó la comunidad o perdió `is_staff`) sigue suscrita, seguirá recibiendo el nombre y el usuario de cada vecino que se registre.
+- Si una persona que sí debe aprobar cuentas no está suscrita, o el reenvío dejó de funcionar, las cuentas nuevas quedan pendientes sin que nadie lo sepa, y el vecino que se registró no puede iniciar sesión.
+
+Para evitarlo:
+
+- Revisa los suscriptores cada vez que alguien empiece o deje de aprobar cuentas (junto con el cambio de `is_staff`), y designa a una persona responsable de mantener esa lista.
+- Después de cambiar la dirección, el alias o las reglas de reenvío, haz una prueba de extremo a extremo: registra una cuenta de prueba y confirma que el aviso llega a la bandeja final (revisa también el spam). Para verificar solo el tramo hasta Resend, se puede usar temporalmente `delivered@resend.dev` como `SIGNUP_NOTIFICATION_EMAIL`, sabiendo que no llega a nadie y que no comprueba el reenvío.
+
 Para esta funcionalidad, se definen las variables de entorno: `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_TIMEOUT` (segundos de espera al servidor SMTP, por defecto `5`), `DEFAULT_FROM_EMAIL` y `SIGNUP_NOTIFICATION_EMAIL`, todas ellas son opcionales. Sin ellas, el correo se imprime en la consola en vez de enviarse de verdad. `SIGNUP_NOTIFICATION_EMAIL` no tiene valor por defecto porque identifica a cada comunidad: si no se define, no se envía ningún aviso y se registra una advertencia en el log (el registro de la cuenta no se ve afectado).
 
 Por defecto `EMAIL_BACKEND` es el backend de consola, así que en producción hay que definir `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` en el dashboard de Railway para que el correo se envíe de verdad. Si `EMAIL_HOST` queda vacío, el envío simplemente falla y queda registrado en el log vía `logger.exception` sin afectar el registro de la nueva cuenta ni el funcionamiento del contenedor.
