@@ -5,6 +5,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{% block title %}Residencial La Antigua{% endblock %}</title>
+    <link rel="icon" href="{% static 'images/favicon/favicon.ico' %}" sizes="48x48" />
+    <link rel="icon" type="image/png" href="{% static 'images/favicon/icon-192.png' %}" sizes="192x192" />
+    <link rel="apple-touch-icon" href="{% static 'images/favicon/apple-touch-icon.png' %}" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -79,7 +82,7 @@
     <footer>
       <div class="wrap">
         <div class="foot-left">
-          <span class="foot-copy">© {% now "Y" %}</span>
+          <span class="foot-copy">© 2026 - {% now "Y" %}</span>
           <span class="foot-mark"><img src="{% static 'images/logo-icon.png' %}" alt="" /></span>
           <span class="foot-brand">Residencial La Antigua</span>
           <span>— Tres Ríos, La Unión, Cartago, Costa Rica 🇨🇷</span>
